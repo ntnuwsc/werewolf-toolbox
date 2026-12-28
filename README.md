@@ -17,6 +17,8 @@
 
 版型和角色都讀社團手冊（ntnuwsc.github.io/werewolf），改手冊就會同步，這裡不用改。
 
+每次更新都在 `src/data/changelog.js` 加一筆，再執行 `node scripts/changelog-md.mjs` 產生專案文件用的更新日誌。
+
 ## 社團試算表
 
 `sheet/Code.gs` 和輔助程式共用同一份試算表，用這裡的版本（多了「復盤」分頁）。

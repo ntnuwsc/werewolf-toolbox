@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Award, Check, Flag, History, IdCard, MoonStar, Play, Sheet, StickyNote, Trash2, Undo2, UserX, Vote } from 'lucide-react';
+import { Award, Check, Flag, History, IdCard, MoonStar, Play, Sheet, StickyNote, TimerReset, Trash2, Undo2, UserX, Vote } from 'lucide-react';
+import ExtraModal from '../components/ExtraModal';
 import GameBar from '../components/GameBar';
 import AmbienceControl from '../components/AmbienceControl';
 import IdentityModal from '../components/IdentityModal';
@@ -10,7 +11,7 @@ import SheetModal from '../components/SheetModal';
 import { DayVoteModal, ElectionModal } from '../components/VoteModals';
 import { Modal, RoleText, SeatGrid } from '../components/ui';
 import { edit, get, say, set, undo as undoStep, useStore, ask } from '../lib/store';
-import { addNote, aliveOf, boardOf, campAt, cardsLeft, dropGun, enterNight, finishNight, isAlive, list, missingRoles, moveBadge, newGame, PHASE, revive, saveVote, seatsOf, setRole, start, suggestWinner } from '../lib/game';
+import { addNote, aliveOf, extraText, extraToday, reminders, boardOf, campAt, cardsLeft, dropGun, enterNight, finishNight, isAlive, list, missingRoles, moveBadge, newGame, PHASE, revive, saveVote, seatsOf, setRole, start, suggestWinner } from '../lib/game';
 import { boardRoles, CAMP, CAMP_ORDER, campOf, canonRole, roleInfo, roleLink, useHandbook } from '../lib/handbook';
 import { buildRecord, buildReport, timeline, WINNER } from '../lib/report';
 import { flush, resend, SYNC } from '../lib/sheet';
@@ -80,12 +81,13 @@ function DayCard({ show }) {
   const [skip, setSkip] = useState(false);
   const election = Boolean(g.pending);
   const badgeOut = g.sheriffSeat && !isAlive(g, g.sheriffSeat);
-  const tips = [g.used.silenced && isAlive(g, g.used.silenced) && `${g.used.silenced} 號今天被禁言`].filter(Boolean);
+  const tips = reminders(g);
+  const extra = extraToday(g);
   const blocked = election || badgeOut || g.guns.length > 0;
   return (
     <section className="card stack">
       <h2>第 {g.day} 天</h2>
-      {tips.map((t) => <p key={t} className="warn small bold">{t}</p>)}
+      {tips.length > 0 && <div className="inset stack" style={{ gap: '.3rem' }}><span className="bold small">今天要記得（只有上帝看）</span><ul className="list small">{tips.map((t) => <li key={t}>{t}</li>)}</ul></div>}
       {g.guns.map((x) => <GunAlert key={`${x.seat}${x.kind || ''}`} gun={x} show={show} />)}
       {badgeOut && (
         <div className="alert"><span className="bold">{g.sheriffSeat} 號是警長，警徽要怎麼處理？</span>
@@ -97,6 +99,7 @@ function DayCard({ show }) {
         : !g.dayClosed && <button type="button" className="btn primary big" onClick={() => show('vote')}><Vote size={18} />{g.vote.pk ? '放逐 PK 投票' : '放逐投票'}</button>}
       {g.dayClosed && <p className="ok small bold row"><Check size={16} />今天的投票階段已結束</p>}
       <div className="row"><button type="button" className="btn grow" onClick={() => show('out')}><UserX size={17} />其他出局</button><button type="button" className="btn grow" onClick={() => show('note')}><StickyNote size={17} />加備註</button></div>
+      <button type="button" className="btn" onClick={() => show('extra')}><TimerReset size={17} />{Object.keys(extra).length ? `今天加時：${extraText(extra)}` : '記加時'}</button>
       <button type="button" className={`btn ${g.dayClosed && !blocked ? 'primary big' : ''}`} disabled={blocked} onClick={() => (g.dayClosed ? enterNight() : setSkip(true))}><MoonStar size={17} />入夜</button>
       {blocked && <p className="muted small">{election ? '警長競選結束後才能入夜。' : '先處理上面的事項，才能入夜。'}</p>}
       {skip && <Modal title="今天還沒有票型" onClose={() => setSkip(false)} footer={<><button type="button" className="btn" onClick={() => { setSkip(false); saveVote(null); enterNight(); }}>今天沒有投票，入夜</button><button type="button" className="btn primary" onClick={() => { setSkip(false); show('vote'); }}>去記錄投票</button></>}><p>票型是復盤的必填內容。確定今天沒有放逐投票嗎？</p></Modal>}
@@ -155,7 +158,7 @@ function OverCard({ show }) {
       <h2>{WINNER[g.result.winner]}</h2>
       <SyncLine item={item} show={show} />
       <ReportView blocks={buildReport(g)} name={`復盤_${g.board || '自訂配置'}`} />
-      <button type="button" className="btn big" onClick={async () => { if (await ask('開新的一局？這局已經留在「過往復盤」，私人筆記會清空。')) newGame(); }}>開新的一局</button>
+      <button type="button" className="btn big" onClick={async () => { if (await ask('開新的一局？這局已經留在「過往復盤」。')) newGame(); }}>開新的一局</button>
     </section>
   );
 }
@@ -241,6 +244,7 @@ export default function RecordPage({ sub }) {
       {modal?.name === 'election' && <ElectionModal onClose={close} />}
       {modal?.name === 'vote' && <DayVoteModal onClose={close} />}
       {modal?.name === 'out' && <OutModal preset={modal.cause ? modal : null} onClose={close} />}
+      {modal?.name === 'extra' && <ExtraModal onClose={close} />}
       {modal?.name === 'note' && <NoteModal onClose={close} />}
       {modal?.name === 'sheet' && <SheetModal onClose={close} />}
       {modal?.name === 'finish' && <FinishModal onClose={close} show={show} />}

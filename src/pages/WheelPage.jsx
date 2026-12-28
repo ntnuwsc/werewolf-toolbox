@@ -33,6 +33,7 @@ function SpeechWheel() {
   const all = seatsOf(g);
   const pools = {
     all: ['全部', all], alive: ['存活', aliveOf(g)], up: ['警上', upOf(g).filter((s) => isAlive(g, s))], tied: ['平票', g.tied.filter((s) => isAlive(g, s))],
+    dead: ['昨晚出局', all.filter((s) => g.out[s]?.phase === 'night' && g.out[s].day === g.day)],
     own: ['自選', (own || aliveOf(g)).filter((s) => s <= g.seats)]
   };
   const mode = pools[prefs.wheel] && (prefs.wheel === 'own' || pools[prefs.wheel][1].length) ? prefs.wheel : 'alive';
@@ -42,7 +43,7 @@ function SpeechWheel() {
   const toggle = (s) => { const now = pools.own[1]; setOwn(now.includes(s) ? now.filter((x) => x !== s) : [...now, s].sort((a, b) => a - b)); num.clear(); };
   const spinNum = () => num.spinTo(pool);
   const spinDir = () => dir.spinTo(Object.keys(DIRS));
-  const queue = num.hit && dir.hit ? buildQueue(pool, num.hit, DIRS[dir.hit][0]) : null;
+  const queue = num.hit && dir.hit ? buildQueue(mode === 'dead' ? aliveOf(g) : pool, num.hit, DIRS[dir.hit][0]) : null;
 
   return (
     <section className="card stack" style={{ gap: '1rem' }}>
@@ -65,6 +66,7 @@ function SpeechWheel() {
       <button type="button" className="btn primary big" disabled={busy || !pool.length} onClick={() => { spinNum(); spinDir(); }}>一起轉</button>
       {queue && (
         <div className="inset stack">
+          {mode === 'dead' && <span className="small muted">從 {num.hit} 號的{dir.hit === '順' ? '下' : '上'}一位存活玩家開始</span>}
           <span className="small">{queue.join(' → ')}</span>
           <button type="button" className="btn on" onClick={() => { setQueue(queue); go('timer'); }}><ListOrdered size={17} />帶進計時器的發言順序</button>
         </div>

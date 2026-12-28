@@ -3,6 +3,7 @@ import { ExternalLink, Minus, Plus, Search, Settings2 } from 'lucide-react';
 import { Modal } from './ui';
 import { useStore, edit, set, ask } from '../lib/store';
 import { aliveOf, boardOf, newGame, pickBoard, PHASE, recording, seatsOf, setSeats } from '../lib/game';
+import { keepNotes } from '../lib/diary';
 import { boardLink, useHandbook } from '../lib/handbook';
 
 // many：可以一次挑好幾個（版型轉盤用），value 是名稱清單
@@ -34,9 +35,12 @@ export function GameSettings({ onClose }) {
   const { dim } = useStore('prefs');
   const prefs = useStore('prefs');
   const [picking, setPicking] = useState(false);
+  const mode = useStore('mode');
   const locked = recording(g);
   const clear = async () => {
-    if (!await ask('開新的一局？這一局的筆記、身分和紀錄都會清空。已經結束的對局會留在「過往復盤」。')) return;
+    const text = mode === 'judge' ? '開新的一局？這一局的身分和紀錄都會清空。已經結束的對局會留在「過往復盤」。' : '開新的一局？這一局的筆記會收進「過往筆記」。';
+    if (!await ask(text)) return;
+    keepNotes();
     newGame(); onClose();
   };
   return (

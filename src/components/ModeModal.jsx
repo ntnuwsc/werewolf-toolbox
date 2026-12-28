@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { NotebookPen, ScrollText } from 'lucide-react';
 import { Modal } from './ui';
 import { useStore } from '../lib/store';
 import { MODES, setMode } from '../lib/mode';
 import { go } from '../lib/route';
+import { GROUPS, UPDATES } from '../data/changelog';
 
 const ICON = { player: NotebookPen, judge: ScrollText };
 
@@ -23,11 +25,14 @@ export const ModeStart = () => (
   </section>
 );
 export function ModeModal({ tab, onClose }) {
+  const [log, setLog] = useState(false);
   const pick = (k) => { setMode(k); if (!MODES[k].tabs.includes(tab)) go(k === 'player' ? 'notes' : 'record'); onClose(); };
+  if (log) return <Modal title="更新日誌" onClose={onClose}>{UPDATES.map((u) => <div key={u.version} className="stack" style={{ gap: '.3rem' }}><b>{u.version}　{u.title}</b><small className="muted">{u.date}</small>{GROUPS.filter(([k]) => u[k]).map(([k, l]) => <div key={k}><small className="bold">{l}</small><ul className="list small">{u[k].map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div>)}</Modal>;
   return (
     <Modal title="切換模式" onClose={onClose}>
       <Choices onPick={pick} />
       <p className="muted small">玩家和上帝各有自己的一局，切換時另一邊的內容會留著。</p>
+      <button type="button" className="btn sm plain" onClick={() => setLog(true)}>版本 {UPDATES[0].version}・更新日誌</button>
     </Modal>
   );
 }

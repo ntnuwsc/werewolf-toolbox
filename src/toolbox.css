@@ -86,3 +86,6 @@ input[type="range"] { accent-color: var(--accent-text); min-height: 32px; min-wi
 .check-row { display: grid; grid-template-columns: 1fr 1fr 1.1fr 36px; gap: .3rem; }
 .check-row .field { appearance: none; padding-inline: .2rem; min-width: 0; text-align: center; text-align-last: center; }
 .claims { margin: 0; display: flex; flex-direction: column; gap: .4rem; font-size: .92rem; }
+.stat { flex: 1 1 84px; display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .55rem .3rem; }
+.stat b { font-size: 1.35rem; }
+.stat small { color: var(--text-muted); white-space: nowrap; }

@@ -2,7 +2,7 @@ import { load, save } from './storage';
 import { CAMP, campOf } from './handbook';
 
 // 私人筆記的資料。只存在這台裝置，不會送到伺服器
-// { board: undefined｜null｜版型名稱, last: 最多看到第幾天, tags: 自訂標記, seats: { 號碼: { role, claim, checks: [{ night, target, result }], badge: 警徽流, tags, run, text: { up, d1, d2… } } }, free: { up, d1… }, votes }
+// { board: undefined｜null｜版型名稱, last: 最多看到第幾天, tags: 自訂標記, me: 我是幾號, seats: { 號碼: { role, claim, checks: [{ night, target, result }], badge: 警徽流, tags, run, text: { up, d1, d2… } } }, free: { up, d1… }, votes }
 const STORE = 'toolbox_notes';
 export const EMPTY = { last: 1, tags: [], seats: {}, free: {} };
 export const readNotes = (key) => { const n = load(STORE); return n?.key === key && n.data?.seats ? { ...EMPTY, ...n.data } : EMPTY; };
@@ -56,7 +56,7 @@ export function notesText(data, g, seats) {
   const rounds = voteRounds(data, g);
   const block = (title, lines) => (lines.length ? [`【${title}】`, ...lines, ''] : []);
   return [
-    `狼人殺筆記　${g.board || '未選版型'}（${g.seats} 人）`, '',
+    `狼人殺筆記　${g.board || '未選版型'}（${g.seats} 人）${data.me ? `　我是 ${data.me} 號` : ''}`, '',
     ...block('身分', seats.filter((s) => { const n = data.seats[s]; return n && (n.role || n.tags?.length || g.out[s]); }).map((s) => { const n = data.seats[s] || {}; return `${s} 號：${[n.role, ...(n.tags || []), g.out[s] && '已出局'].filter(Boolean).join('・')}`; })),
     ...block('狼坑', pit.length ? [pit.join('、')] : []),
     ...block('警上', [run('up') && `上警：${run('up')}`, run('quit') && `退水：${run('quit')}`].filter(Boolean)),

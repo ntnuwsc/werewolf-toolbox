@@ -1,16 +1,21 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, Copy, Plus, X } from 'lucide-react';
+import { ChevronDown, BookMarked, Copy, Plus, Trophy, X } from 'lucide-react';
 import GameBar from '../components/GameBar';
 import RolePicker from '../components/RolePicker';
+import Diary, { FinishNotes } from '../components/Diary';
 import NoteVotes from '../components/NoteVotes';
 import { boardRoles, campOf } from '../lib/handbook';
 import { ask, edit as editGame, say, useStore } from '../lib/store';
 import { boardOf, recording, seatsOf } from '../lib/game';
-import { claimLines, notesText, reportsOn, wolfPit, EMPTY, RUN, TAGS, dayLabel, daysOf, isBlank, readNotes, roleColor, sameVotes, voteRounds, writeNotes } from '../lib/notes';
+import { go } from '../lib/route';
+import { hasNotes } from '../lib/diary';
+import { claimLines, notesText, reportsOn, wolfPit, EMPTY, RUN, TAGS, dayLabel, daysOf, readNotes, roleColor, sameVotes, voteRounds, writeNotes } from '../lib/notes';
 
 // 私人筆記。只存在這台裝置；開新的一局就是新的一份。人數、版型、上警、出局和其他工具共用
-export default function NotesPage() {
+// 網址 #notes/diary 是過往筆記，#notes/編號 是其中一份
+export default function NotesPage({ sub }) {
   const g = useStore('game');
+  if (sub === 'diary' || sub.startsWith('t')) return <Diary open={sub} />;
   return <Notes key={g.id} g={g} />;
 }
 
@@ -30,6 +35,7 @@ function Notes({ g }) {
   const [open, setOpen] = useState(null);
   const [picking, setPicking] = useState(null); // role｜claim
   const [newTag, setNewTag] = useState('');
+  const [ending, setEnding] = useState(false);
   const board = boardOf(g);
   const roles = board ? boardRoles(board) : [];
   const days = daysOf(data.last);
@@ -68,6 +74,7 @@ function Notes({ g }) {
       <div className="inset stack">
         <div className="row" style={{ gap: '.35rem' }}>{[['role', '身分'], ['claim', '自稱']].map(([k, l]) => <button key={k} type="button" aria-expanded={picking === k} className={`btn sm grow ${picking === k ? 'on' : ''}`} onClick={() => setPicking(picking === k ? null : k)}>{l}：<b style={{ color: n[k] ? roleColor(n[k]) : undefined }}>{n[k] || '選擇'}</b></button>)}</div>
         {picking && <RolePicker key={`${picking}-${g.board}`} value={n[picking]} boardRoles={roles} onPick={(r) => { edit(s, { [picking]: r }); setPicking(null); }} />}
+        <label className="check small"><input type="checkbox" checked={data.me === s} onChange={(e) => update({ me: e.target.checked ? s : null })} />這是我</label>
         <div className="row wrap" style={{ gap: '.35rem' }}>{tags.map((t) => <button key={t} type="button" aria-pressed={Boolean(n.tags?.includes(t))} className={`chip ${n.tags?.includes(t) ? 'on' : ''}`} onClick={() => toggleTag(s, t)}>{t}</button>)}</div>
         {(n.checks || []).map((c, i) => (
           <div key={i} className="check-row">
@@ -98,7 +105,7 @@ function Notes({ g }) {
           const n = one(s);
           const run = g.run[s];
           const wide = (n.text?.[day] || '').length > 12; // 字多時換到下一行，用整列的寬度
-          const extra = [n.claim && `跳${n.claim}`, ...reportsOn(data, s, seats), ...(n.tags || [])].filter(Boolean);
+          const extra = [data.me === s && '我', n.claim && `跳${n.claim}`, ...reportsOn(data, s, seats), ...(n.tags || [])].filter(Boolean);
           return (
             <div key={s} className={`note-row ${g.out[s] ? 'out' : ''}`}>
               <div className="note-main">
@@ -116,8 +123,8 @@ function Notes({ g }) {
         <label className="stack"><span className="bold small">{dayLabel(day)}的整體筆記</span><Lines maxLength={1000} placeholder="查驗、想法" value={data.free[day] || ''} onChange={(e) => update({ free: { ...data.free, [day]: e.target.value } })} /></label>
         <p className="small">上警：{runList('up')}；退水：{runList('quit')}</p>
         <p className="muted small">點「警」依序是上警、退水、清除。點號碼可以加標記、看其他天的筆記。只存在這支手機，其他人看不到。</p>
-        {(Object.values(data.seats).some((n) => !isBlank(n)) || Object.values(data.free).some(Boolean) || Object.keys(data.votes || {}).length > 0) && <button type="button" className="btn" onClick={copy}><Copy size={16} />複製整份筆記</button>}
-        {(Object.values(data.seats).some((n) => !isBlank(n)) || Object.values(data.free).some(Boolean) || Object.keys(data.votes || {}).length > 0) && <button type="button" className="btn sm plain" onClick={async () => { if (await ask('清空這局的筆記和票型？')) { const next = { ...EMPTY, last: data.last }; setData(next); writeNotes(key, next); setOpen(null); } }}>清空筆記</button>}
+        {hasNotes(data) && <button type="button" className="btn" onClick={copy}><Copy size={16} />複製整份筆記</button>}
+        {hasNotes(data) && <button type="button" className="btn sm plain" onClick={async () => { if (await ask('清空這局的筆記和票型？')) { const next = { ...EMPTY, last: data.last }; setData(next); writeNotes(key, next); setOpen(null); } }}>清空筆記</button>}
       </section>
       {(claims.length > 0 || pit.length > 0) && (
         <section className="card stack">
@@ -126,6 +133,8 @@ function Notes({ g }) {
           {claims.length > 0 && <ul className="claims list">{claims.map((c) => <li key={c.seat}><b>{c.seat} 號{c.claim && `跳${c.claim}`}</b>{c.text && `：${c.text}`}</li>)}</ul>}
         </section>
       )}
+      <div className="row"><button type="button" className="btn grow" onClick={() => setEnding(true)}><Trophy size={17} />這一局打完了</button><button type="button" className="btn grow" onClick={() => go('notes', 'diary')}><BookMarked size={17} />個人戰績</button></div>
+      {ending && <FinishNotes g={g} data={data} onMe={(me) => update({ me })} onClose={() => setEnding(false)} />}
       <NoteVotes g={g} data={data} day={day} seats={seats} onVotes={(votes) => update({ votes })} />
     </>
   );

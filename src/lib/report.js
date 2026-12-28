@@ -1,5 +1,5 @@
 import { CAMP, campOf } from './handbook';
-import { campAt, seatsOf } from './game';
+import { campAt, countExtra, extraText, seatsOf } from './game';
 import { clock } from './format';
 
 export const WINNER = { good: '好人陣營獲勝', wolves: '狼人陣營獲勝', third: '第三方陣營獲勝' };
@@ -50,6 +50,7 @@ export function buildReport(g, withNight = true) {
     { title: '身分', items: roles },
     ...timeline(g, withNight),
     ...(hits.length ? [{ title: '放逐票投給狼人的次數（投中／投票，不列狼人）', items: [hits.join('、')] }] : []),
+    ...(g.extra?.length ? [{ title: '加時', items: [...new Set(g.extra.map((x) => x.day))].sort((a, b) => a - b).map((d) => `第 ${d} 天：${extraText(countExtra(g.extra.filter((x) => x.day === d)))}`) }] : []),
     ...(spoken.length ? [{ title: '發言總時間', items: [spoken.join('、')] }] : [])
   ];
 }

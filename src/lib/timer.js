@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { edit, get, set, useStore } from './store';
-import { isAlive } from './game';
+import { addExtra, isAlive } from './game';
 import { playSound, vibrate } from './sound';
 
 // 計時用「結束時間」計算，切換分頁或手機鎖定後回來，秒數仍然正確
@@ -24,7 +24,7 @@ export const resetTimer = () => { bank(); put({ left: get().timer.length * 1000,
 export const addTime = (sec) => {
   const t = get().timer;
   const who = speakerOf(get().game);
-  if (who) edit((g) => { g.added = { ...g.added, [who]: (g.added?.[who] || 0) + 1 }; });
+  if (who) addExtra(who);
   if (t.endAt && msLeft(t) > 0) put({ endAt: t.endAt + sec * 1000 }); else if (t.endAt) run(sec * 1000); else put({ left: t.left + sec * 1000 }); };
 export const chooseLength = (sec) => { bank(); put({ length: sec, left: sec * 1000, endAt: null, since: null }); };
 

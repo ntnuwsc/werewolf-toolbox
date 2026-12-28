@@ -80,7 +80,7 @@ export function cardsLeft(g) {
 
 /* ---------- 流程 ---------- */
 export const start = () => edit((g) => {
-  Object.assign(g, { phase: 'night', day: 1, startedAt: Date.now(), out: {}, run: {}, queue: [], at: 0, speech: {}, added: {}, tied: [], night: {}, log: [], votes: [] });
+  Object.assign(g, { phase: 'night', day: 1, startedAt: Date.now(), out: {}, run: {}, queue: [], at: 0, speech: {}, extra: [], tied: [], night: {}, log: [], votes: [] });
 }, '開始記錄');
 
 export const finishNight = (d) => edit((g) => {
@@ -92,7 +92,7 @@ export const finishNight = (d) => edit((g) => {
   g.used.lastDreamed = d.dreamed || null;
   ['魔術師', '狼術師'].forEach((r) => { const p = n.swaps?.[r]; if (p?.length === 2) g.used.swapped[r] = [...(g.used.swapped[r] || []), ...p]; });
   const m = d.memo || {};
-  g.used = { ...g.used, last: m.last || {}, once: { ...g.used.once, ...m.once }, idols: { ...g.used.idols, ...m.idols }, learned: { ...g.used.learned, ...m.learned }, charmed: m.charmed || null, cursed: m.cursed || null, silenced: m.silenced || null };
+  g.used = { ...g.used, last: m.last || {}, once: { ...g.used.once, ...m.once }, idols: { ...g.used.idols, ...m.idols }, learned: { ...g.used.learned, ...m.learned }, charmed: m.charmed || null, cursed: m.cursed || null, silenced: m.silenced || null, bear: m.bear || null };
   g.night = {};
   g.vote = {}; g.election = {}; g.tied = []; g.dayClosed = false;
   g.pending = { seats: d.casualties, causes: d.causes || {} };
@@ -169,6 +169,19 @@ export const moveBadge = (seat) => edit((g) => {
   note(g, seat ? `${g.sheriffSeat} 號把警徽移交給 ${seat} 號` : `${g.sheriffSeat} 號撕毀警徽`);
   g.sheriffSeat = seat; if (!seat) g.badgeLost = true;
 }, '警徽');
+// 加時：計時器自動記，或上帝手動記
+export const addExtra = (seat) => edit((g) => { g.extra = [...(g.extra || []), { day: g.day, seat }]; });
+export const dropExtra = (seat) => edit((g) => { const i = g.extra.findLastIndex((x) => x.seat === seat && x.day === g.day); if (i >= 0) g.extra.splice(i, 1); });
+export const extraToday = (g) => countExtra((g.extra || []).filter((x) => x.day === g.day));
+export const countExtra = (list) => list.reduce((o, x) => ({ ...o, [x.seat]: (o[x.seat] || 0) + 1 }), {});
+export const extraText = (count) => Object.entries(count).map(([s, n]) => `${s} 號${n > 1 ? ` ${n} 次` : ''}`).join('、');
+// 只有上帝看得到的提醒
+export const reminders = (g) => [
+  g.used.bear && `熊${g.used.bear === 'roar' ? '咆哮了' : '沒有咆哮'}，天亮時公布`,
+  g.used.silenced && isAlive(g, g.used.silenced) && `${g.used.silenced} 號今天被禁言`,
+  g.used.cursed && isAlive(g, g.used.cursed) && `${g.used.cursed} 號被詛咒，放逐投票時自動加 1 票，投票結束後再公布`,
+  g.used.charmed && isAlive(g, g.used.charmed) && `${g.used.charmed} 號被魅惑，狼美人出局時會殉情`
+].filter(Boolean);
 export const addNote = (text) => edit((g) => note(g, text), '備註');
 export const enterNight = () => edit((g) => {
   Object.assign(g, { phase: 'night', day: g.day + 1, night: {}, vote: {}, tied: [], guns: [], queue: [], at: 0 });
