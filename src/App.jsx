@@ -1,0 +1,69 @@
+import { useEffect } from 'react';
+import { Dices, Moon, NotebookPen, ScrollText, Sun, Sunset, Timer } from 'lucide-react';
+import { Modal } from './components/ui';
+import { useStore, useToast, useQuestion, set, get, say } from './lib/store';
+import { go, useRoute } from './lib/route';
+import { useSeconds, useTimerSound } from './lib/timer';
+import { boardLink, checkHandbook, handbook, HANDBOOK_URL, refreshHandbook } from './lib/handbook';
+import { pickBoard } from './lib/game';
+import { flush } from './lib/sheet';
+import TimerPage from './pages/TimerPage';
+import WheelPage from './pages/WheelPage';
+import NotesPage from './pages/NotesPage';
+import RecordPage from './pages/RecordPage';
+
+const NAV = [['timer', '計時器', Timer, TimerPage], ['wheel', '轉盤', Dices, WheelPage], ['notes', '私人筆記', NotebookPen, NotesPage], ['record', '復盤記錄', ScrollText, RecordPage]];
+const THEMES = { light: ['淺色', Sun], gray: ['護眼灰', Sunset], dark: ['深色', Moon] };
+
+function MiniTimer() {
+  const left = useSeconds();
+  const { endAt } = useStore('timer');
+  const { warn } = useStore('prefs');
+  if (!endAt) return null;
+  return <button type="button" className={`chip mini ${left <= warn ? 'danger' : ''}`} onClick={() => go('timer')} aria-label={`計時器剩 ${left} 秒`}><Timer size={14} />{left}</button>;
+}
+
+export default function App() {
+  const { tab, sub } = useRoute();
+  const theme = useStore('theme');
+  const game = useStore('game');
+  const prefs = useStore('prefs');
+  const toast = useToast();
+  const question = useQuestion();
+  useTimerSound();
+  // 復盤記錄在夜晚時自動變暗，避免手機的光照到玩家
+  const dim = tab === 'record' && !sub && game.phase === 'night' && prefs.dim;
+  useEffect(() => { document.documentElement.dataset.theme = dim ? 'night' : theme; }, [dim, theme]);
+  useEffect(() => {
+    // 網址可以指定版型：?board=狼王守衛
+    const q = new URLSearchParams(window.location.search).get('board') || new URLSearchParams(window.location.hash.split('?')[1] || '').get('board');
+    if (q && get().game.phase === 'setup') {
+      if (handbook().boards.some((b) => b.name === q)) pickBoard(q); else say(`手冊沒有「${q}」這個版型`);
+    }
+    refreshHandbook().then(checkHandbook);
+    flush();
+    window.addEventListener('online', flush);
+    return () => window.removeEventListener('online', flush);
+  }, []);
+  const order = Object.keys(THEMES);
+  const [name, Icon] = THEMES[theme];
+  const Page = NAV.find((n) => n[0] === tab)[3];
+  return (
+    <div className="app toolbox">
+      <header className="topbar">
+        <h1>狼人殺工具箱</h1>
+        <span className="row">
+          {tab !== 'timer' && <MiniTimer />}
+          <a className="btn sm" href={game.board ? boardLink(game.board) : HANDBOOK_URL} target="_blank" rel="noreferrer">手冊</a>
+          <button type="button" className="btn sm" onClick={() => set({ theme: order[(order.indexOf(theme) + 1) % 3] })} aria-label={`主題：${name}，點一下切換`}><Icon size={15} />{name}</button>
+        </span>
+      </header>
+      <main className="page"><Page sub={sub} /></main>
+      <nav className="tabbar" aria-label="工具">
+        {NAV.map(([key, label, I]) => <a key={key} href={`#${key}`} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'on' : ''}><I size={21} />{label}</a>)}
+      </nav>
+      {question && <Modal title="請確認" z={300} onClose={() => question.answer(false)} footer={<><button type="button" className="btn" onClick={() => question.answer(false)}>取消</button><button type="button" className="btn primary" onClick={() => question.answer(true)}>確定</button></>}><p style={{ lineHeight: 1.7 }}>{question.text}</p></Modal>}
+      {toast && <div className="toast" role="status">{toast}</div>}
+    </div>
+  );
+}

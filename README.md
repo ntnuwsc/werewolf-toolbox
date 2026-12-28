@@ -1,0 +1,25 @@
+# 狼人殺工具箱
+
+實體發牌也能用的四個工具：計時器、轉盤、私人筆記、上帝復盤記錄。
+網頁只有一個檔案 `index.html`，不用伺服器，資料存在使用者自己的裝置。
+
+## 修改方式
+
+`index.html` 是打包後的成品，請不要直接改。原始碼在 `src/`。
+
+    npm install
+    npm run dev        # 試玩，開 http://localhost:5173/app.html
+    npm run build      # 重新產生 index.html
+    npm run handbook   # 更新內建的手冊備份
+
+版型和角色都讀社團手冊（ntnuwsc.github.io/werewolf），改手冊就會同步，這裡不用改。
+
+## 社團試算表
+
+`sheet/Code.gs` 和輔助程式共用同一份試算表，用這裡的版本（多了「復盤」分頁）。
+部署後的網址等於寫入權限，只貼在法官的裝置，不要放進這個公開專案。
+
+## 網址
+
+- `#timer`、`#wheel`、`#notes`、`#record`：直接打開某個工具
+- `?board=狼王守衛#record`：先選好版型
