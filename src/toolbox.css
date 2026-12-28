@@ -43,3 +43,26 @@ textarea { font: inherit; color: inherit; }
 .alert { border: 1px solid var(--warn); border-radius: 10px; padding: .75rem .9rem; display: flex; flex-direction: column; gap: .5rem; }
 @media (max-width: 350px) { .topbar h1 { font-size: 1rem; } .wheels { grid-template-columns: 1fr; } }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem .7rem; }
+.one-wheel { width: min(100%, 310px); margin: 0 auto; }
+.chip.add { border-style: dashed; color: var(--accent-text); }
+.chip.item { max-width: 100%; min-width: 0; }
+.answer { overflow-wrap: anywhere; }
+
+/* 私人筆記：一個號碼一列 */
+.notes { gap: .55rem; }
+.day-tabs { position: sticky; top: 0; z-index: 5; margin: -.9rem -1rem 0; padding: .8rem 1rem .6rem; background: var(--bg-card); border-radius: 12px 12px 0 0; }
+.note-row { display: flex; flex-direction: column; gap: .35rem; }
+.note-main { display: grid; grid-template-columns: 42px 62px 44px minmax(0, 1fr); gap: .3rem; align-items: start; }
+.note-main button { min-height: 44px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--bg-primary); font-weight: 700; padding: 0 .15rem; }
+.note-seat { display: flex; align-items: center; justify-content: center; gap: .1rem; font-size: 1.05rem; }
+.note-seat svg { color: var(--text-muted); }
+.note-main .note-seat.on { border: 2px solid var(--accent-text); }
+.note-role { font-size: .84rem; }
+.note-run { font-size: .8rem; color: var(--text-muted); }
+.note-main .note-run.up { color: var(--warn); border-color: var(--warn); }
+.note-main .note-run.quit { text-decoration: line-through; }
+.lines { min-height: 44px; padding: .55rem .65rem; line-height: 1.45; resize: none; overflow: hidden; }
+.note-row.out .note-seat, .note-row.out .note-role { opacity: .5; text-decoration: line-through; border-style: dashed; }
+.note-tags { font-size: .8rem; font-weight: 700; color: var(--accent-text); padding-left: 46px; }
+.lines.wide { grid-column: 1 / -1; }
+.note-side { align-self: center; padding-left: .3rem; font-size: .8rem; font-weight: 700; color: var(--accent-text); }

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { load, save } from './storage';
 
 // 整個工具箱只有這一份狀態。四個工具都讀這裡，所以改一處，其他地方會一起更新
-// game：這一局；timer：計時器；history：這台裝置的過往復盤；sheet：試算表設定；prefs：個人設定
+// game：這一局；timer：計時器；wheels、boardWheel：轉盤；history：這台裝置的過往復盤；sheet：試算表設定；prefs：個人設定
 const KEY = (k) => `toolbox_${k}`;
 export const TIMER_PREFS = { slots: [30, 60, 90, 120, 150], warn: 5 };
 
@@ -29,6 +29,9 @@ let state = {
   undo: (() => { const u = load(KEY('undo')); return Array.isArray(u) ? u : []; })(),
   timer: saved('timer', { length: 90, left: 90000, endAt: null, since: null }, (v) => v.length > 0),
   prefs: saved('prefs', { ...TIMER_PREFS, dim: true, wheel: 'alive' }, (v) => Array.isArray(v.slots)),
+  // 自訂轉盤（可以有好幾個）和版型轉盤的抽選範圍
+  wheels: saved('wheels', { list: [{ id: 'w1', name: '自訂轉盤', items: [] }], now: 'w1' }, (v) => Array.isArray(v.list) && v.list.length > 0),
+  boardWheel: saved('boardWheel', { mode: 'cat', cats: [], own: [], skip: [] }, (v) => Array.isArray(v.cats)),
   history: (() => { const h = load(KEY('history')); return Array.isArray(h) ? h : []; })(),
   sheet: saved('sheet', { url: '', auto: true, roster: [], voids: [] }, (v) => typeof v.url === 'string'),
   theme: ['light', 'gray', 'dark'].includes(load(KEY('theme'))) ? load(KEY('theme')) : (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark')

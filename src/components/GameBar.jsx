@@ -5,7 +5,8 @@ import { useStore, edit, set, ask } from '../lib/store';
 import { aliveOf, boardOf, newGame, pickBoard, PHASE, recording, seatsOf, setSeats } from '../lib/game';
 import { boardLink, useHandbook } from '../lib/handbook';
 
-export function BoardPicker({ value, onPick, onClose }) {
+// many：可以一次挑好幾個（版型轉盤用），value 是名稱清單
+export function BoardPicker({ value, onPick, onClose, many = false }) {
   const book = useHandbook();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('全部');
@@ -16,11 +17,11 @@ export function BoardPicker({ value, onPick, onClose }) {
   const count = (c) => (c === '全部' ? found.length : found.filter((b) => b.category.includes(c)).length);
   const shown = found.filter((b) => cat === '全部' || b.category.includes(cat));
   return (
-    <Modal title="選擇版型" onClose={onClose} z={150}>
+    <Modal title={many ? '加入轉盤的版型' : '選擇版型'} onClose={onClose} z={150} footer={many && <button type="button" className="btn primary" onClick={onClose}>完成（已選 {value.length} 個）</button>}>
       <label className="row field" style={{ padding: '0 .8rem' }}><Search size={16} className="muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋版型或角色" aria-label="搜尋版型或角色" style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', outline: 'none', minHeight: 42 }} /></label>
       <div className="scroll-x">{cats.map((c) => <button key={c} type="button" aria-pressed={cat === c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{c} {count(c)}</button>)}</div>
-      <button type="button" className={`list-btn ${value ? '' : 'on'}`} onClick={() => { onPick(null); onClose(); }}>不選版型<small>角色從手冊全部角色選</small></button>
-      {shown.map((b) => <button key={b.name} type="button" className={`list-btn ${value === b.name ? 'on' : ''}`} onClick={() => { onPick(b.name); onClose(); }}>{b.name}<small>{b.category.join('、')}・{b.players} 人</small></button>)}
+      {!many && <button type="button" className={`list-btn ${value ? '' : 'on'}`} onClick={() => { onPick(null); onClose(); }}>不選版型<small>角色從手冊全部角色選</small></button>}
+      {shown.map((b) => <button key={b.name} type="button" aria-pressed={many ? value.includes(b.name) : value === b.name} className={`list-btn ${(many ? value.includes(b.name) : value === b.name) ? 'on' : ''}`} onClick={() => { onPick(b.name); if (!many) onClose(); }}>{b.name}<small>{b.category.join('、')}・{b.players} 人</small></button>)}
       {!shown.length && <p className="muted small">找不到符合的版型</p>}
     </Modal>
   );
