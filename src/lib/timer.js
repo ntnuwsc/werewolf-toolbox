@@ -21,7 +21,11 @@ const run = (ms) => { bank(); put({ endAt: Date.now() + ms, since: Date.now() })
 export const startTimer = () => { const t = get().timer; run(msLeft(t) || t.length * 1000); };
 export const pauseTimer = () => { bank(); put({ left: msLeft(get().timer), endAt: null, since: null }); };
 export const resetTimer = () => { bank(); put({ left: get().timer.length * 1000, endAt: null, since: null }); };
-export const addTime = (sec) => { const t = get().timer; if (t.endAt && msLeft(t) > 0) put({ endAt: t.endAt + sec * 1000 }); else if (t.endAt) run(sec * 1000); else put({ left: t.left + sec * 1000 }); };
+export const addTime = (sec) => {
+  const t = get().timer;
+  const who = speakerOf(get().game);
+  if (who) edit((g) => { g.added = { ...g.added, [who]: (g.added?.[who] || 0) + 1 }; });
+  if (t.endAt && msLeft(t) > 0) put({ endAt: t.endAt + sec * 1000 }); else if (t.endAt) run(sec * 1000); else put({ left: t.left + sec * 1000 }); };
 export const chooseLength = (sec) => { bank(); put({ length: sec, left: sec * 1000, endAt: null, since: null }); };
 
 /* ---------- 發言順序 ---------- */

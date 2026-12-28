@@ -3,7 +3,7 @@ import { Crown } from 'lucide-react';
 
 // 計票盤：先點被投的人，再點有舉手的人。放逐投票、警長競選和 PK 都用這一個
 // plain：只記誰投誰，不能額外加票（私人筆記用）
-export default function VotePanel({ plain = false, result, voters, ballots, extras, sheriffSeat, onChange, emptyText = '沒有可以投的對象' }) {
+export default function VotePanel({ plain = false, result, voters, ballots, extras, sheriffSeat, sheriffVote = 1.5, onChange, emptyText = '沒有可以投的對象' }) {
   const [picked, setPicked] = useState(null);
   const active = result.rows.some((r) => r.seat === picked) ? picked : null;
   const vote = (voter) => {
@@ -36,7 +36,7 @@ export default function VotePanel({ plain = false, result, voters, ballots, extr
           <div className="row wrap" style={{ gap: '.4rem' }}>
             {voters.map((v) => (
               <button key={v} type="button" aria-pressed={ballots[v] === active} className={`chip ${ballots[v] === active ? 'on' : ''}`} style={{ opacity: ballots[v] && ballots[v] !== active ? 0.55 : 1 }} onClick={() => vote(v)}>
-                {v} 號{v === sheriffSeat && '（1.5）'}{ballots[v] && ballots[v] !== active && `→${ballots[v]}`}
+                {v} 號{v === sheriffSeat && `（警長 ${sheriffVote}）`}{ballots[v] && ballots[v] !== active && `→${ballots[v]}`}
               </button>
             ))}
           </div>

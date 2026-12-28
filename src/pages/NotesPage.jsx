@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Copy, Plus, X } from 'lucide-react';
 import GameBar from '../components/GameBar';
 import RolePicker from '../components/RolePicker';
 import NoteVotes from '../components/NoteVotes';
-import { boardRoles } from '../lib/handbook';
-import { ask, edit as editGame, useStore } from '../lib/store';
+import { boardRoles, campOf } from '../lib/handbook';
+import { ask, edit as editGame, say, useStore } from '../lib/store';
 import { boardOf, recording, seatsOf } from '../lib/game';
-import { EMPTY, RUN, TAGS, dayLabel, daysOf, isBlank, readNotes, roleColor, sameVotes, voteRounds, writeNotes } from '../lib/notes';
+import { claimLines, notesText, reportsOn, wolfPit, EMPTY, RUN, TAGS, dayLabel, daysOf, isBlank, readNotes, roleColor, sameVotes, voteRounds, writeNotes } from '../lib/notes';
 
 // 私人筆記。只存在這台裝置；開新的一局就是新的一份。人數、版型、上警、出局和其他工具共用
 export default function NotesPage() {
@@ -52,6 +52,11 @@ function Notes({ g }) {
   const runList = (k) => seats.filter((s) => g.run[s] === k).join('、') || '無';
 
   const rounds = voteRounds(data, g);
+  const claims = claimLines(data, seats);
+  const pit = wolfPit(data, seats);
+  const wolves = roles.filter((r) => campOf(r) === 'wolf').length;
+  const setCheck = (s, i, patch) => edit(s, { checks: one(s).checks.map((c, k) => (k === i ? { ...c, ...patch } : c)) });
+  const copy = async () => { try { await navigator.clipboard.writeText(notesText(data, g, seats)); say('已複製筆記'); } catch { say('這個瀏覽器不能自動複製'); } };
 
   const Detail = (s) => {
     const cast = rounds.filter((r) => r.ballots[s]);
@@ -64,6 +69,16 @@ function Notes({ g }) {
         <div className="row" style={{ gap: '.35rem' }}>{[['role', '身分'], ['claim', '自稱']].map(([k, l]) => <button key={k} type="button" aria-expanded={picking === k} className={`btn sm grow ${picking === k ? 'on' : ''}`} onClick={() => setPicking(picking === k ? null : k)}>{l}：<b style={{ color: n[k] ? roleColor(n[k]) : undefined }}>{n[k] || '選擇'}</b></button>)}</div>
         {picking && <RolePicker key={`${picking}-${g.board}`} value={n[picking]} boardRoles={roles} onPick={(r) => { edit(s, { [picking]: r }); setPicking(null); }} />}
         <div className="row wrap" style={{ gap: '.35rem' }}>{tags.map((t) => <button key={t} type="button" aria-pressed={Boolean(n.tags?.includes(t))} className={`chip ${n.tags?.includes(t) ? 'on' : ''}`} onClick={() => toggleTag(s, t)}>{t}</button>)}</div>
+        {(n.checks || []).map((c, i) => (
+          <div key={i} className="check-row">
+            <select className="field" aria-label="哪一夜" value={c.night} onChange={(e) => setCheck(s, i, { night: Number(e.target.value) })}>{Array.from({ length: Math.max(8, c.night) }, (_, k) => <option key={k} value={k + 1}>第{k + 1}夜</option>)}</select>
+            <select className="field" aria-label="驗了誰" value={c.target || ''} onChange={(e) => setCheck(s, i, { target: Number(e.target.value) || null })}><option value="">驗誰</option>{seats.map((t) => <option key={t} value={t}>{t} 號</option>)}</select>
+            <select className="field" aria-label="報什麼" value={c.result} onChange={(e) => setCheck(s, i, { result: e.target.value })}><option>金水</option><option>查殺</option>{[...new Set(roles)].map((r) => <option key={r}>{r}</option>)}</select>
+            <button type="button" className="btn sm" style={{ padding: 0 }} aria-label="刪除這條查驗" onClick={() => edit(s, { checks: n.checks.filter((_, k) => k !== i) })}><X size={15} /></button>
+          </div>
+        ))}
+        <div className="row"><button type="button" className="btn sm" style={{ flex: 'none' }} onClick={() => edit(s, { checks: [...(n.checks || []), { night: (n.checks?.at(-1)?.night || 0) + 1, target: null, result: '金水' }] })}><Plus size={14} />報查驗</button>
+          <input className="field grow" style={{ minWidth: 0 }} maxLength={40} aria-label="警徽流" placeholder="警徽流" value={n.badge || ''} onChange={(e) => edit(s, { badge: e.target.value })} /></div>
         <form className="row" onSubmit={(e) => { e.preventDefault(); addTag(s); }}><input className="field grow" maxLength={8} placeholder="自訂標記" aria-label="自訂標記" value={newTag} onChange={(e) => setNewTag(e.target.value)} /><button type="submit" className="btn sm" disabled={!newTag.trim()}>加入</button></form>
         {others.map((d) => <p key={d} className="small" style={{ whiteSpace: 'pre-wrap' }}><b className="muted">{dayLabel(d)}：</b>{n.text[d]}</p>)}
         {cast.length > 0 && <p className="small"><b className="muted">投票：</b>{cast.map((r) => `${r.label}→${r.ballots[s]}`).join('、')}{same.length > 0 && <><br /><b className="muted">最常同票：</b>{same.map((x) => `${x.seat} 號 ${x.same} 次`).join('、')}</>}</p>}
@@ -83,7 +98,7 @@ function Notes({ g }) {
           const n = one(s);
           const run = g.run[s];
           const wide = (n.text?.[day] || '').length > 12; // 字多時換到下一行，用整列的寬度
-          const extra = [n.claim && `跳${n.claim}`, ...(n.tags || [])].filter(Boolean);
+          const extra = [n.claim && `跳${n.claim}`, ...reportsOn(data, s, seats), ...(n.tags || [])].filter(Boolean);
           return (
             <div key={s} className={`note-row ${g.out[s] ? 'out' : ''}`}>
               <div className="note-main">
@@ -101,8 +116,16 @@ function Notes({ g }) {
         <label className="stack"><span className="bold small">{dayLabel(day)}的整體筆記</span><Lines maxLength={1000} placeholder="查驗、想法" value={data.free[day] || ''} onChange={(e) => update({ free: { ...data.free, [day]: e.target.value } })} /></label>
         <p className="small">上警：{runList('up')}；退水：{runList('quit')}</p>
         <p className="muted small">點「警」依序是上警、退水、清除。點號碼可以加標記、看其他天的筆記。只存在這支手機，其他人看不到。</p>
+        {(Object.values(data.seats).some((n) => !isBlank(n)) || Object.values(data.free).some(Boolean) || Object.keys(data.votes || {}).length > 0) && <button type="button" className="btn" onClick={copy}><Copy size={16} />複製整份筆記</button>}
         {(Object.values(data.seats).some((n) => !isBlank(n)) || Object.values(data.free).some(Boolean) || Object.keys(data.votes || {}).length > 0) && <button type="button" className="btn sm plain" onClick={async () => { if (await ask('清空這局的筆記和票型？')) { const next = { ...EMPTY, last: data.last }; setData(next); writeNotes(key, next); setOpen(null); } }}>清空筆記</button>}
       </section>
+      {(claims.length > 0 || pit.length > 0) && (
+        <section className="card stack">
+          <h2>整理</h2>
+          {pit.length > 0 && <p><b className="danger">狼坑：</b>{pit.join('、')}{wolves > 0 && <span className="muted small">（{pit.length}/{wolves}）</span>}</p>}
+          {claims.length > 0 && <ul className="claims list">{claims.map((c) => <li key={c.seat}><b>{c.seat} 號{c.claim && `跳${c.claim}`}</b>{c.text && `：${c.text}`}</li>)}</ul>}
+        </section>
+      )}
       <NoteVotes g={g} data={data} day={day} seats={seats} onVotes={(votes) => update({ votes })} />
     </>
   );

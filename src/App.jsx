@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Dices, Moon, NotebookPen, ScrollText, Sun, Sunset, Timer, VolumeX } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeftRight, Dices, Moon, NotebookPen, ScrollText, Sun, Sunset, Timer, VolumeX } from 'lucide-react';
 import { Modal } from './components/ui';
 import { useStore, useToast, useQuestion, set, get, say } from './lib/store';
 import { go, useRoute } from './lib/route';
@@ -8,6 +8,8 @@ import { boardLink, checkHandbook, handbook, HANDBOOK_URL, refreshHandbook } fro
 import { pickBoard } from './lib/game';
 import { play, useAmbience, usePlaying } from './lib/ambience';
 import { flush } from './lib/sheet';
+import { MODES, modeOfTab, setMode } from './lib/mode';
+import { ModeModal, ModeStart } from './components/ModeModal';
 import TimerPage from './pages/TimerPage';
 import WheelPage from './pages/WheelPage';
 import NotesPage from './pages/NotesPage';
@@ -31,6 +33,8 @@ export default function App() {
   const prefs = useStore('prefs');
   const toast = useToast();
   const question = useQuestion();
+  const mode = useStore('mode');
+  const [switching, setSwitching] = useState(false);
   useTimerSound();
   useAmbience();
   const sounding = usePlaying();
@@ -48,6 +52,10 @@ export default function App() {
     window.addEventListener('online', flush);
     return () => window.removeEventListener('online', flush);
   }, []);
+  // 直接打開筆記或復盤的網址時，換到對應的模式
+  const need = modeOfTab(tab);
+  const wrong = Boolean(need) && need !== mode;
+  useEffect(() => { if (wrong) setMode(need); }, [wrong, need]);
   const order = Object.keys(THEMES);
   const [name, Icon] = THEMES[theme];
   const Page = NAV.find((n) => n[0] === tab)[3];
@@ -58,14 +66,16 @@ export default function App() {
         <span className="row">
           {tab !== 'timer' && <MiniTimer />}
           {sounding && <button type="button" className="btn sm" onClick={() => play(false)} aria-label="停止環境音"><VolumeX size={15} /></button>}
+          {mode && <button type="button" className="btn sm" onClick={() => setSwitching(true)} aria-label={`目前是${MODES[mode].label}模式，點一下切換`}><ArrowLeftRight size={14} />{MODES[mode].label}</button>}
           <a className="btn sm" href={game.board ? boardLink(game.board) : HANDBOOK_URL} target="_blank" rel="noreferrer">手冊</a>
-          <button type="button" className="btn sm" onClick={() => set({ theme: order[(order.indexOf(theme) + 1) % 3] })} aria-label={`主題：${name}，點一下切換`}><Icon size={15} />{name}</button>
+          <button type="button" className="btn sm" onClick={() => set({ theme: order[(order.indexOf(theme) + 1) % 3] })} aria-label={`主題：${name}，點一下切換`} title={name}><Icon size={16} /></button>
         </span>
       </header>
-      <main className="page"><Page sub={sub} /></main>
-      <nav className="tabbar" aria-label="工具">
-        {NAV.map(([key, label, I]) => <a key={key} href={`#${key}`} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'on' : ''}><I size={21} />{label}</a>)}
-      </nav>
+      <main className="page">{wrong ? null : mode ? <Page key={mode} sub={sub} /> : <ModeStart />}</main>
+      {mode && <nav className="tabbar" aria-label="工具">
+        {NAV.filter(([key]) => MODES[mode].tabs.includes(key)).map(([key, label, I]) => <a key={key} href={`#${key}`} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'on' : ''}><I size={21} />{label}</a>)}
+      </nav>}
+      {switching && <ModeModal tab={tab} onClose={() => setSwitching(false)} />}
       {question && <Modal title="請確認" z={300} onClose={() => question.answer(false)} footer={<><button type="button" className="btn" onClick={() => question.answer(false)}>取消</button><button type="button" className="btn primary" onClick={() => question.answer(true)}>確定</button></>}><p style={{ lineHeight: 1.7 }}>{question.text}</p></Modal>}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>

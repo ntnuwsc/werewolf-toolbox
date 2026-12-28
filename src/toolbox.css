@@ -1,11 +1,15 @@
 /* 工具箱自己的版面。顏色和按鈕沿用 index.css，和輔助程式一致 */
 .toolbox { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
 .topbar { max-width: 640px; width: 100%; margin: 0 auto 1rem; }
-.topbar h1 { font-size: 1.12rem; white-space: nowrap; }
+.topbar { gap: .5rem; }
+.topbar h1 { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 1.12rem; white-space: nowrap; }
+.topbar .btn, .topbar .chip { flex: none; padding-inline: .6rem; }
+.list-btn.mode { justify-content: flex-start; padding: 1rem; font-size: 1.05rem; }
+.list-btn.mode svg { flex: none; color: var(--accent-text); }
 .topbar a { text-decoration: none; }
 h2 { font-size: 1.08rem; }
 textarea { font: inherit; color: inherit; }
-.tabbar { position: fixed; inset: auto 0 0; z-index: 60; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg-card); border-top: 1px solid var(--border-color); padding: .3rem max(.4rem, calc(50vw - 320px)) calc(.3rem + env(safe-area-inset-bottom)); }
+.tabbar { position: fixed; inset: auto 0 0; z-index: 60; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--bg-card); border-top: 1px solid var(--border-color); padding: .3rem max(.4rem, calc(50vw - 320px)) calc(.3rem + env(safe-area-inset-bottom)); }
 .tabbar a { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .5rem 0 .4rem; border-radius: 10px; color: var(--text-muted); font-size: .76rem; font-weight: 700; text-decoration: none; }
 .tabbar a.on { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .toast { top: calc(.7rem + env(safe-area-inset-top)); bottom: auto; }
@@ -77,3 +81,8 @@ textarea { font: inherit; color: inherit; }
 .votes tr.on button { border: 2px solid var(--accent-text); }
 .votes td.hit { font-weight: 800; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 18%, transparent); }
 input[type="range"] { accent-color: var(--accent-text); min-height: 32px; min-width: 0; }
+
+/* 查驗 */
+.check-row { display: grid; grid-template-columns: 1fr 1fr 1.1fr 36px; gap: .3rem; }
+.check-row .field { appearance: none; padding-inline: .2rem; min-width: 0; text-align: center; text-align-last: center; }
+.claims { margin: 0; display: flex; flex-direction: column; gap: .4rem; font-size: .92rem; }

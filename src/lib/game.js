@@ -80,7 +80,7 @@ export function cardsLeft(g) {
 
 /* ---------- 流程 ---------- */
 export const start = () => edit((g) => {
-  Object.assign(g, { phase: 'night', day: 1, startedAt: Date.now(), out: {}, run: {}, queue: [], at: 0, speech: {}, tied: [], night: {}, log: [], votes: [] });
+  Object.assign(g, { phase: 'night', day: 1, startedAt: Date.now(), out: {}, run: {}, queue: [], at: 0, speech: {}, added: {}, tied: [], night: {}, log: [], votes: [] });
 }, '開始記錄');
 
 export const finishNight = (d) => edit((g) => {

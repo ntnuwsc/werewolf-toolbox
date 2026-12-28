@@ -11,7 +11,7 @@ export function timeline(g, withNight = true) {
     ...g.log.filter((e) => withNight || e.phase !== 'night').map((e) => ({ n: e.n, group: e.phase === 'night' ? `第 ${e.day} 夜` : `第 ${e.day} 天`, text: e.text })),
     ...g.votes.map((v) => {
       const rows = v.records.map((r) => `${r.target} 號 ${r.totalScore} 票${r.voters.length ? `（${r.voters.map((x) => x.seat).join('、')}）` : ''}`);
-      return { n: v.n, group: `第 ${v.day} 天`, text: `${v.name}：${rows.join('；') || '沒有人得票'}${v.abstains.length ? `；未投票 ${v.abstains.join('、')}` : ''}` };
+      return { n: v.n, group: `第 ${v.day} 天`, text: `${v.name}：${v.call ? `警長歸票 ${v.call} 號；` : ''}${rows.join('；') || '沒有人得票'}${v.abstains.length ? `；未投票 ${v.abstains.join('、')}` : ''}` };
     })
   ].sort((a, b) => a.n - b.n);
   const groups = [];

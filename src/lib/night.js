@@ -66,7 +66,7 @@ export function resolveNight(night, ctx = {}) {
     const beauty = !charmDone && beauties.find((s) => hits[s]);
     if (beauty) {
       charmDone = true;
-      if (hits[charmed]) { /* 已經出局 */ } else if (charmed === shield || charmed === dreamed) notes.push(`狼美人 ${beauty} 號出局，但被魅惑的 ${charmed} 號免疫今晚的傷害，這裡先不算殉情。`);
+      if (hits[charmed]) { /* 已經出局 */ } else if (charmed === shield || charmed === dreamed) notes.push(`狼美人 ${beauty} 號出局，但被魅惑的 ${charmed} 號免疫今晚的傷害，不會殉情。`);
       else { hit(charmed, 'charm'); notes.push(`狼美人 ${beauty} 號出局，被魅惑的 ${charmed} 號殉情。`); }
     }
     const fallen = !dreamDone && dreamers.find((s) => hits[s]);

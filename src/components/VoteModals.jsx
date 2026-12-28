@@ -53,7 +53,7 @@ export function ElectionModal({ onClose }) {
 
 export function DayVoteModal({ onClose }) {
   const g = useStore('game');
-  const { ballots = {}, extras: raw = {}, pk } = g.vote;
+  const { ballots = {}, extras: raw = {}, pk, call: picked = null } = g.vote;
   const alive = aliveOf(g);
   // PK 台上的人不投票。翻牌的白痴不能投票，也不會再被放逐
   const voters = alive.filter((s) => !g.revealed[s] && !pk?.includes(s));
@@ -61,13 +61,18 @@ export function DayVoteModal({ onClose }) {
   // 烏鴉的詛咒自動多算 1 票
   const crow = g.used.cursed && targets.includes(g.used.cursed) ? g.used.cursed : null;
   const extras = crow ? { ...raw, [crow]: (raw[crow] || 0) + 1 } : raw;
-  const result = tally(targets, voters, ballots, extras, g.sheriffSeat);
+  // 警長歸票給一人算 1.5 票，否則 1 票。每一輪各選一次；0 是沒有歸票給一人，null 是還沒選
+  const canCall = Boolean(g.sheriffSeat) && voters.includes(g.sheriffSeat);
+  const call = canCall && (picked === 0 || targets.includes(picked)) ? picked : null;
+  const sheriffVote = call ? 1.5 : 1;
+  const result = tally(targets, voters, ballots, extras, g.sheriffSeat, sheriffVote);
   const voted = Object.keys(ballots).length > 0 || Object.values(raw).some(Boolean);
   const tied = voted && result.winners.length > 1;
   const single = voted && result.winners.length === 1 ? result.winners[0] : null;
-  const record = () => toRecord('exile', Boolean(pk), result, g.sheriffSeat);
+  const record = () => toRecord('exile', Boolean(pk), result, g.sheriffSeat, false, canCall ? call || 0 : null);
   const idiot = single && canonRole(g.roles[single]) === '白痴';
-  const done = (out) => { saveVote(record(), out); onClose(); };
+  const sure = async () => !canCall || call !== null || !ballots[g.sheriffSeat] || ask('還沒選警長歸票，警長的票會算 1 票。確定記錄嗎？');
+  const done = async (out) => { if (await sure()) { saveVote(record(), out); onClose(); } };
   return (
     <Modal title={pk ? '放逐 PK 投票' : '放逐投票'} icon={<Vote size={20} />} onClose={onClose}
       footer={tied && pk ? <button type="button" className="btn primary" onClick={() => done(null)}>再次平票，沒有人出局</button> : <>
@@ -77,11 +82,21 @@ export function DayVoteModal({ onClose }) {
       {pk && <p className="small">PK 台：{list(pk)}。台上的人不投票。</p>}
       {idiot && <p className="inset bold warn">{single} 號是白痴，可以翻牌免疫放逐。</p>}
       {crow && <p className="warn small bold">{crow} 號被烏鴉詛咒，已自動加 1 票。</p>}
-      <VotePanel key={pk ? 'pk' : 'first'} result={result} voters={voters} ballots={ballots} extras={raw} sheriffSeat={g.sheriffSeat} onChange={change('vote')} />
+      {canCall && (
+        <label className="inset stack" style={{ gap: '.4rem' }}>
+          <span className="row between bold"><span>{g.sheriffSeat} 號警長歸票</span><span className={call ? 'warn' : 'muted'}>算 {sheriffVote} 票</span></span>
+          <select className="field" value={call === null ? '' : String(call)} onChange={(e) => change('vote')({ call: e.target.value === '' ? null : Number(e.target.value) })}>
+            <option value="">還沒選（先算 1 票）</option>
+            {targets.map((s) => <option key={s} value={s}>歸票 {s} 號</option>)}
+            <option value="0">沒有歸票給一人</option>
+          </select>
+        </label>
+      )}
+      <VotePanel key={pk ? 'pk' : 'first'} result={result} voters={voters} ballots={ballots} extras={raw} sheriffSeat={g.sheriffSeat} sheriffVote={sheriffVote} onChange={change('vote')} />
       {tied && !pk && (
         <div className="alert">
           <span className="bold warn">{list(result.winners)}平票</span>
-          <button type="button" className="btn primary" onClick={() => startPk('vote', record(), result.winners)}>記錄票型並進入 PK</button>
+          <button type="button" className="btn primary" onClick={async () => { if (await sure()) startPk('vote', record(), result.winners); }}>記錄票型並進入 PK</button>
           <button type="button" className="btn sm" onClick={() => done(null)}>記錄票型，不 PK，沒有人出局</button>
         </div>
       )}

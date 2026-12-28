@@ -18,7 +18,7 @@ export function blankGame(patch = {}) {
     night: {}, vote: {}, election: {}, tied: [], guns: [], dayClosed: false,
     used: { antidote: false, poison: false, lastGuarded: null, lastDreamed: null, swapped: {}, last: {}, once: {}, idols: {}, learned: {}, charmed: null, cursed: null, silenced: null },
     log: [], votes: [], result: null,
-    queue: [], at: 0, speech: {},
+    queue: [], at: 0, speech: {}, added: {}, // added：每個人加時幾次
     ...patch
   };
 }
@@ -34,6 +34,9 @@ let state = {
   boardWheel: saved('boardWheel', { mode: 'cat', cats: [], own: [], skip: [] }, (v) => Array.isArray(v.cats)),
   history: (() => { const h = load(KEY('history')); return Array.isArray(h) ? h : []; })(),
   sheet: saved('sheet', { url: '', auto: true, roster: [], voids: [] }, (v) => typeof v.url === 'string'),
+  // 玩家或上帝。兩邊各有自己的一局，切換時把另一邊的收在 parked
+  mode: ['player', 'judge'].includes(load(KEY('mode'))) ? load(KEY('mode')) : null,
+  parked: saved('parked', { player: null, judge: null }, (v) => typeof v === 'object'),
   theme: ['light', 'gray', 'dark'].includes(load(KEY('theme'))) ? load(KEY('theme')) : (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
 };
 
@@ -63,8 +66,8 @@ export function undo() {
   const last = state.undo.at(-1);
   if (!last) return null;
   // 發言順序、發言時間、名字不跟著退回
-  const { queue, at, speech, names } = state.game;
-  set({ game: { ...last.game, queue, at, speech, names }, undo: state.undo.slice(0, -1) });
+  const { queue, at, speech, added, names } = state.game;
+  set({ game: { ...last.game, queue, at, speech, added, names }, undo: state.undo.slice(0, -1) });
   return last.label;
 }
 
