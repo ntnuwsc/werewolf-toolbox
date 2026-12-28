@@ -15,6 +15,7 @@ export function playSound(freq = 440, type = 'sine', duration = 0.12) {
     osc.stop(ctx.currentTime + duration);
   } catch { /* 裝置不支援音效 */ }
 }
+export const resumeSound = () => { try { if (ctx?.state === 'suspended') ctx.resume(); } catch { /* 裝置不支援音效 */ } };
 export function vibrate(pattern = [80, 60, 80]) {
   try { navigator.vibrate?.(pattern); } catch { /* iPhone 不支援震動 */ }
 }

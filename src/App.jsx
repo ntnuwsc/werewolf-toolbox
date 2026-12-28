@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { Dices, Moon, NotebookPen, ScrollText, Sun, Sunset, Timer } from 'lucide-react';
+import { Dices, Moon, NotebookPen, ScrollText, Sun, Sunset, Timer, VolumeX } from 'lucide-react';
 import { Modal } from './components/ui';
 import { useStore, useToast, useQuestion, set, get, say } from './lib/store';
 import { go, useRoute } from './lib/route';
 import { useSeconds, useTimerSound } from './lib/timer';
 import { boardLink, checkHandbook, handbook, HANDBOOK_URL, refreshHandbook } from './lib/handbook';
 import { pickBoard } from './lib/game';
+import { play, useAmbience, usePlaying } from './lib/ambience';
 import { flush } from './lib/sheet';
 import TimerPage from './pages/TimerPage';
 import WheelPage from './pages/WheelPage';
@@ -31,6 +32,8 @@ export default function App() {
   const toast = useToast();
   const question = useQuestion();
   useTimerSound();
+  useAmbience();
+  const sounding = usePlaying();
   // 復盤記錄在夜晚時自動變暗，避免手機的光照到玩家
   const dim = tab === 'record' && !sub && game.phase === 'night' && prefs.dim;
   useEffect(() => { document.documentElement.dataset.theme = dim ? 'night' : theme; }, [dim, theme]);
@@ -54,6 +57,7 @@ export default function App() {
         <h1>狼人殺工具箱</h1>
         <span className="row">
           {tab !== 'timer' && <MiniTimer />}
+          {sounding && <button type="button" className="btn sm" onClick={() => play(false)} aria-label="停止環境音"><VolumeX size={15} /></button>}
           <a className="btn sm" href={game.board ? boardLink(game.board) : HANDBOOK_URL} target="_blank" rel="noreferrer">手冊</a>
           <button type="button" className="btn sm" onClick={() => set({ theme: order[(order.indexOf(theme) + 1) % 3] })} aria-label={`主題：${name}，點一下切換`}><Icon size={15} />{name}</button>
         </span>

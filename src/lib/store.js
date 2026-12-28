@@ -28,7 +28,7 @@ let state = {
   game: saved('game', blankGame(), (v) => v.id && v.seats && v.used),
   undo: (() => { const u = load(KEY('undo')); return Array.isArray(u) ? u : []; })(),
   timer: saved('timer', { length: 90, left: 90000, endAt: null, since: null }, (v) => v.length > 0),
-  prefs: saved('prefs', { ...TIMER_PREFS, dim: true, wheel: 'alive' }, (v) => Array.isArray(v.slots)),
+  prefs: saved('prefs', { ...TIMER_PREFS, dim: true, wheel: 'alive', ambience: { kind: 'rain', volume: 0.5, auto: false } }, (v) => Array.isArray(v.slots)),
   // 自訂轉盤（可以有好幾個）和版型轉盤的抽選範圍
   wheels: saved('wheels', { list: [{ id: 'w1', name: '自訂轉盤', items: [] }], now: 'w1' }, (v) => Array.isArray(v.list) && v.list.length > 0),
   boardWheel: saved('boardWheel', { mode: 'cat', cats: [], own: [], skip: [] }, (v) => Array.isArray(v.cats)),
@@ -36,6 +36,9 @@ let state = {
   sheet: saved('sheet', { url: '', auto: true, roster: [], voids: [] }, (v) => typeof v.url === 'string'),
   theme: ['light', 'gray', 'dark'].includes(load(KEY('theme'))) ? load(KEY('theme')) : (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
 };
+
+// 第一次打開就先存下這一局的編號。筆記靠編號對應，沒存的話重新整理後會找不到
+save(KEY('game'), state.game);
 
 const listeners = new Set();
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };

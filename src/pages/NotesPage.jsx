@@ -2,10 +2,11 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import GameBar from '../components/GameBar';
 import RolePicker from '../components/RolePicker';
+import NoteVotes from '../components/NoteVotes';
 import { boardRoles } from '../lib/handbook';
 import { ask, edit as editGame, useStore } from '../lib/store';
 import { boardOf, recording, seatsOf } from '../lib/game';
-import { EMPTY, RUN, TAGS, dayLabel, daysOf, isBlank, readNotes, roleColor, writeNotes } from '../lib/notes';
+import { EMPTY, RUN, TAGS, dayLabel, daysOf, isBlank, readNotes, roleColor, sameVotes, voteRounds, writeNotes } from '../lib/notes';
 
 // 私人筆記。只存在這台裝置；開新的一局就是新的一份。人數、版型、上警、出局和其他工具共用
 export default function NotesPage() {
@@ -50,7 +51,11 @@ function Notes({ g }) {
   const setOut = (s, on) => editGame((x) => { if (on) x.out[s] = { day: Number(day.slice(1)) || 1, phase: 'day', cause: 'other' }; else delete x.out[s]; });
   const runList = (k) => seats.filter((s) => g.run[s] === k).join('、') || '無';
 
+  const rounds = voteRounds(data, g);
+
   const Detail = (s) => {
+    const cast = rounds.filter((r) => r.ballots[s]);
+    const same = sameVotes(rounds, s, seats).slice(0, 3);
     const n = one(s);
     const out = g.out[s];
     const others = days.filter((d) => d !== day && n.text?.[d]);
@@ -61,6 +66,7 @@ function Notes({ g }) {
         <div className="row wrap" style={{ gap: '.35rem' }}>{tags.map((t) => <button key={t} type="button" aria-pressed={Boolean(n.tags?.includes(t))} className={`chip ${n.tags?.includes(t) ? 'on' : ''}`} onClick={() => toggleTag(s, t)}>{t}</button>)}</div>
         <form className="row" onSubmit={(e) => { e.preventDefault(); addTag(s); }}><input className="field grow" maxLength={8} placeholder="自訂標記" aria-label="自訂標記" value={newTag} onChange={(e) => setNewTag(e.target.value)} /><button type="submit" className="btn sm" disabled={!newTag.trim()}>加入</button></form>
         {others.map((d) => <p key={d} className="small" style={{ whiteSpace: 'pre-wrap' }}><b className="muted">{dayLabel(d)}：</b>{n.text[d]}</p>)}
+        {cast.length > 0 && <p className="small"><b className="muted">投票：</b>{cast.map((r) => `${r.label}→${r.ballots[s]}`).join('、')}{same.length > 0 && <><br /><b className="muted">最常同票：</b>{same.map((x) => `${x.seat} 號 ${x.same} 次`).join('、')}</>}</p>}
         {recording(g) ? out && <p className="muted small">第 {out.day} {out.phase === 'night' ? '夜' : '天'}出局</p>
           : <label className="check small"><input type="checkbox" checked={Boolean(out)} onChange={(e) => setOut(s, e.target.checked)} />已出局</label>}
       </div>
@@ -92,11 +98,12 @@ function Notes({ g }) {
             </div>
           );
         })}
-        <label className="stack"><span className="bold small">{dayLabel(day)}的整體筆記</span><Lines maxLength={1000} placeholder="查驗、票型、想法" value={data.free[day] || ''} onChange={(e) => update({ free: { ...data.free, [day]: e.target.value } })} /></label>
+        <label className="stack"><span className="bold small">{dayLabel(day)}的整體筆記</span><Lines maxLength={1000} placeholder="查驗、想法" value={data.free[day] || ''} onChange={(e) => update({ free: { ...data.free, [day]: e.target.value } })} /></label>
         <p className="small">上警：{runList('up')}；退水：{runList('quit')}</p>
         <p className="muted small">點「警」依序是上警、退水、清除。點號碼可以加標記、看其他天的筆記。只存在這支手機，其他人看不到。</p>
-        {(Object.values(data.seats).some((n) => !isBlank(n)) || Object.values(data.free).some(Boolean)) && <button type="button" className="btn sm plain" onClick={async () => { if (await ask('清空這局的筆記？')) { const next = { ...EMPTY, last: data.last }; setData(next); writeNotes(key, next); setOpen(null); } }}>清空筆記</button>}
+        {(Object.values(data.seats).some((n) => !isBlank(n)) || Object.values(data.free).some(Boolean) || Object.keys(data.votes || {}).length > 0) && <button type="button" className="btn sm plain" onClick={async () => { if (await ask('清空這局的筆記和票型？')) { const next = { ...EMPTY, last: data.last }; setData(next); writeNotes(key, next); setOpen(null); } }}>清空筆記</button>}
       </section>
+      <NoteVotes g={g} data={data} day={day} seats={seats} onVotes={(votes) => update({ votes })} />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Award, Check, Flag, History, IdCard, MoonStar, Play, Sheet, StickyNote, Trash2, Undo2, UserX, Vote } from 'lucide-react';
 import GameBar from '../components/GameBar';
+import AmbienceControl from '../components/AmbienceControl';
 import IdentityModal from '../components/IdentityModal';
 import NightWizardModal from '../components/NightWizardModal';
 import OutModal from '../components/OutModal';
@@ -55,6 +56,7 @@ function NightCard({ show }) {
           <button type="button" className="btn on" onClick={() => finishNight({ casualties: out })}>{out.length ? `${list(out)}出局` : '平安夜'}，{election ? '進入警長競選' : '天亮'}</button>
         </div>
       )}
+      <div className="inset"><AmbienceControl /></div>
     </section>
   );
 }

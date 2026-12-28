@@ -66,3 +66,14 @@ textarea { font: inherit; color: inherit; }
 .note-tags { font-size: .8rem; font-weight: 700; color: var(--accent-text); padding-left: 46px; }
 .lines.wide { grid-column: 1 / -1; }
 .note-side { align-self: center; padding-left: .3rem; font-size: .8rem; font-weight: 700; color: var(--accent-text); }
+
+/* 票型表 */
+.table-x { overflow-x: auto; }
+.votes { border-collapse: collapse; min-width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.votes th, .votes td { padding: .3rem .6rem; text-align: center; border-bottom: 1px solid var(--border-color); white-space: nowrap; }
+.votes thead th { font-size: .78rem; color: var(--text-muted); }
+.votes tr > :first-child { position: sticky; left: 0; background: var(--bg-card); }
+.votes button { min-width: 44px; min-height: 38px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-primary); font-weight: 700; }
+.votes tr.on button { border: 2px solid var(--accent-text); }
+.votes td.hit { font-weight: 800; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+input[type="range"] { accent-color: var(--accent-text); min-height: 32px; min-width: 0; }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Dices, ListOrdered, Pause, Play, RotateCcw, Settings2 } from 'lucide-react';
 import { Modal } from '../components/ui';
+import AmbienceControl from '../components/AmbienceControl';
 import { edit, set, TIMER_PREFS, useStore, ask } from '../lib/store';
 import { aliveOf, isAlive, seatName } from '../lib/game';
 import { addTime, buildQueue, chooseLength, jumpSpeaker, moveSpeaker, pauseTimer, resetTimer, setQueue, speakerOf, startTimer, useSeconds } from '../lib/timer';
@@ -94,6 +95,7 @@ export default function TimerPage() {
         )}
         {spoken.length > 0 && <details><summary className="small">發言總時間</summary><p className="small">{spoken.map(([s, v]) => `${s} 號 ${clock(v)}`).join('、')}</p><button type="button" className="btn sm" style={{ marginTop: '.5rem' }} onClick={async () => { if (await ask('清空發言總時間？')) edit((x) => { x.speech = {}; }); }}>清空</button></details>}
       </section>
+      <section className="card"><AmbienceControl /></section>
       {open === 'prefs' && <Prefs onClose={() => setOpen(null)} />}
       {open === 'queue' && <QueueModal onClose={() => setOpen(null)} />}
     </>

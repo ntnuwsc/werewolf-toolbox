@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Crown } from 'lucide-react';
 
 // 計票盤：先點被投的人，再點有舉手的人。放逐投票、警長競選和 PK 都用這一個
-export default function VotePanel({ result, voters, ballots, extras, sheriffSeat, onChange, emptyText = '沒有可以投的對象' }) {
+// plain：只記誰投誰，不能額外加票（私人筆記用）
+export default function VotePanel({ plain = false, result, voters, ballots, extras, sheriffSeat, onChange, emptyText = '沒有可以投的對象' }) {
   const [picked, setPicked] = useState(null);
   const active = result.rows.some((r) => r.seat === picked) ? picked : null;
   const vote = (voter) => {
@@ -30,7 +31,7 @@ export default function VotePanel({ result, voters, ballots, extras, sheriffSeat
         <div className="inset stack">
           <div className="row between wrap">
             <span className="bold">投 {active} 號的人：</span>
-            <span className="row"><button type="button" className="btn sm" onClick={() => bump(active, 1)}>加 1 票</button>{(extras[active] || 0) > 0 && <button type="button" className="btn sm" onClick={() => bump(active, -1)}>減 1 票</button>}</span>
+            {!plain && <span className="row"><button type="button" className="btn sm" onClick={() => bump(active, 1)}>加 1 票</button>{(extras[active] || 0) > 0 && <button type="button" className="btn sm" onClick={() => bump(active, -1)}>減 1 票</button>}</span>}
           </div>
           <div className="row wrap" style={{ gap: '.4rem' }}>
             {voters.map((v) => (

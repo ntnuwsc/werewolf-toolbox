@@ -19,6 +19,17 @@ export function timeline(g, withNight = true) {
   return groups;
 }
 
+// 每個人的放逐票：投了幾輪、其中幾輪投給狼人
+function voteStats(g) {
+  const votes = {};
+  g.votes.filter((v) => v.type === 'exile').forEach((v) => v.records.forEach((x) => x.voters.forEach(({ seat }) => {
+    votes[seat] ||= { total: 0, wolf: 0 };
+    votes[seat].total += 1;
+    if (campAt(g, x.target) === 'wolf') votes[seat].wolf += 1;
+  })));
+  return votes;
+}
+
 export function buildReport(g, withNight = true) {
   const head = [
     `日期：${new Date(g.startedAt || Date.now()).toLocaleDateString('zh-TW')}`,
@@ -33,10 +44,12 @@ export function buildReport(g, withNight = true) {
     return `${s} 號${g.names[s] ? ` ${g.names[s]}` : ''}：${g.roles[s]}${changed}・${o ? `第 ${o.day} ${o.phase === 'night' ? '夜' : '天'}出局` : '存活'}${g.sheriffSeat === s ? '・警長' : ''}`;
   });
   const spoken = Object.entries(g.speech).filter(([, v]) => v > 0).map(([s, v]) => `${s} 號 ${clock(v)}`);
+  const hits = Object.entries(voteStats(g)).filter(([s]) => campAt(g, s) !== 'wolf').map(([s, v]) => `${s} 號 ${v.wolf}/${v.total}`);
   return [
     { title: '狼人殺復盤記錄', items: head, main: true },
     { title: '身分', items: roles },
     ...timeline(g, withNight),
+    ...(hits.length ? [{ title: '放逐票投給狼人的次數（投中／投票，不列狼人）', items: [hits.join('、')] }] : []),
     ...(spoken.length ? [{ title: '發言總時間', items: [spoken.join('、')] }] : [])
   ];
 }
@@ -45,12 +58,7 @@ export const reportText = (blocks) => blocks.map((b) => [b.main ? b.title : `【
 // 存進試算表的資料。格式和輔助程式相同，另外多了 report（整份復盤文字）
 export function buildRecord(g) {
   const wins = { good: ['god', 'villager'], wolves: ['wolf'], third: ['third'] }[g.result.winner];
-  const votes = {};
-  g.votes.filter((v) => v.type === 'exile').forEach((v) => v.records.forEach((x) => x.voters.forEach(({ seat }) => {
-    votes[seat] ||= { total: 0, wolf: 0 };
-    votes[seat].total += 1;
-    if (campAt(g, x.target) === 'wolf') votes[seat].wolf += 1;
-  })));
+  const votes = voteStats(g);
   return {
     type: 'game', id: g.id, at: new Date(g.startedAt).toISOString(), board: g.board || '自訂配置', seats: g.seats,
     dual: false, winRule: g.winRule, days: g.day, winner: g.result.winner, reason: g.result.reason,
