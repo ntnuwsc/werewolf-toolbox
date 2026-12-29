@@ -4,6 +4,9 @@ import { Modal, SeatGrid, RoleText } from './ui';
 import { SINGLE, bearRoars, resolveNight, swapMap } from '../lib/night';
 import { CAMP, campOf, canonRole, interactions, meetsWolves, nightSteps, roleInfo, seerResult, useHandbook } from '../lib/handbook';
 
+// 補充說明有些底下還有細項（例如機械狼），攤成一條一條的文字
+const notesOf = (role) => (roleInfo(role)?.notes || []).flatMap((n) => (typeof n === 'string' ? [n] : [n.t, ...(n.sub || [])]));
+
 // 實體牌：第一晚叫醒角色時，直接點他是幾號，不用事先填好身分
 function AssignRow({ options, seats, onAssign, open }) {
   const [role, setRole] = useState(options[0][0]);
@@ -132,7 +135,8 @@ export default function NightWizardModal({ state, night, onChange, onClose, onFi
     if (name === '預言家') {
       const t = actual(night.check);
       const bad = t && cards(t).some((x) => seerResult(x, seatCamps[t] || campOf(x, roleCamps)) === 'wolf');
-      const related = t ? cards(t).flatMap((x) => roleInfo(x)?.notes || []).filter((n) => n.includes('查驗')) : [];
+      // 「通靈師：…」是機械狼學到的技能，和這次查驗無關
+      const related = t ? cards(t).flatMap(notesOf).filter((n) => n.includes('查驗') && !n.startsWith('通靈師：')) : [];
       return (
         <>
           <p className="small">{who(list)}</p>{idleNote}
@@ -165,7 +169,7 @@ export default function NightWizardModal({ state, night, onChange, onClose, onFi
     }
     if (step.roles.includes('通靈師') && !name.includes('（')) {
       const t = actual(night.psychic);
-      const related = t ? (roleInfo('通靈師')?.notes || []).filter((n) => cards(t).some((x) => n.includes(x))) : [];
+      const related = t ? notesOf('通靈師').filter((n) => cards(t).some((x) => n.includes(x))) : [];
       return (
         <>
           <p className="small">{who(list)}</p>{idleNote}

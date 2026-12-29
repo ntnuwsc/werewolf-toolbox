@@ -22,7 +22,7 @@ function RoleModal({ role, onClose }) {
   const info = roleInfo(role);
   return (
     <Modal title={role} onClose={onClose} z={170}>
-      {info ? <><span className="small bold" style={{ color: CAMP[info.camp].color }}>{CAMP[info.camp].label}</span><RoleText text={info.text} />{info.notes.length > 0 && <ul className="list">{info.notes.map((n) => <li key={n}>{n}</li>)}</ul>}<a className="small" href={roleLink(role)} target="_blank" rel="noreferrer">在手冊看完整說明</a></> : <p>手冊沒有這個角色。</p>}
+      {info ? <><span className="small bold" style={{ color: CAMP[info.camp].color }}>{CAMP[info.camp].label}</span><RoleText text={info.text} />{info.notes.length > 0 && <ul className="list">{info.notes.map((n) => (typeof n === 'string' ? <li key={n}>{n}</li> : <li key={n.t}>{n.t}<ul className="list">{(n.sub || []).map((x) => <li key={x}>{x}</li>)}</ul></li>))}</ul>}<a className="small" href={roleLink(role)} target="_blank" rel="noreferrer">在手冊看完整說明</a></> : <p>手冊沒有這個角色。</p>}
     </Modal>
   );
 }
