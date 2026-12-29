@@ -67,6 +67,19 @@ export default function NightWizardModal({ state, night, onChange, onClose, onFi
   const singleOf = (st) => st.roles.find((x) => SINGLE[x]);
   const target = (role) => { const st = steps.find((x) => x.roles.includes(role) && acts[x.name]); return st ? actual(acts[st.name]) : null; };
   const hunts = steps.filter((st) => st.roles.includes('獵魔人') && acts[st.name]).map((st) => ({ hunter: huntersOf(st).find(alive), target: actual(acts[st.name]) })).filter((x) => x.hunter);
+  // 機械狼（社長確認，2026-12-29）：查驗結果照學到的身分。還沒學習，或學到會驗出狼人的狼，才是狼人；其他都是好人。今晚剛學的也算
+  const MECHS = ['大機械狼', '小機械狼'];
+  const learntNow = used.learned?.['機械狼'] || (target('機械狼') && draftRoles[target('機械狼')] ? canonRole(draftRoles[target('機械狼')]) : null);
+  const isMech = (s) => canon(s).includes('機械狼');
+  const mechLost = !learntNow && Boolean(used.once?.['機械狼'] || target('機械狼')); // 學習過，但被學的人還沒填身分
+  const seenRole = (s) => cards(s).map((x) => (canonRole(x) === '機械狼' && learntNow ? learntNow : x)).filter(Boolean).join('＋');
+  const mechNote = (s) => (isMech(s) ? learntNow ? `機械狼已學習「${learntNow}」，結果照學到的身分。` : mechLost ? '被學習的人還沒填身分，無法判斷。' : '機械狼還沒學習。'
+    : canon(s).some((x) => MECHS.includes(x)) ? '這裡不會記錄他學到誰。已經學習的話，請照學到的身分告知。' : null);
+  const looksWolf = (t) => cards(t).some((x) => {
+    if (canonRole(x) === '機械狼' && learntNow) return seerResult(learntNow, campOf(learntNow, roleCamps)) === 'wolf';
+    return seerResult(x, seatCamps[t] || campOf(x, roleCamps)) === 'wolf';
+  });
+  const unsure = (s) => !roleOf(s) || (isMech(s) && mechLost);
   const white = state.dayNumber >= 2 ? target('純白之女') : null;
   const { causes, dreamed, notes, twice } = resolveNight(night, {
     dreamers, lastDreamed: used.lastDreamed, isWolf, hunts,
@@ -134,14 +147,14 @@ export default function NightWizardModal({ state, night, onChange, onClose, onFi
     }
     if (name === '預言家') {
       const t = actual(night.check);
-      const bad = t && cards(t).some((x) => seerResult(x, seatCamps[t] || campOf(x, roleCamps)) === 'wolf');
+      const bad = t && !unsure(t) && looksWolf(t);
       // 「通靈師：…」是機械狼學到的技能，和這次查驗無關
       const related = t ? cards(t).flatMap(notesOf).filter((n) => n.includes('查驗') && !n.startsWith('通靈師：')) : [];
       return (
         <>
           <p className="small">{who(list)}</p>{idleNote}
           <SeatGrid seats={seats} selected={night.check} tone={bad ? 'red' : 'green'} onPick={(s) => toggle('check', s)} disabled={(s) => deadWhy(s) || (idle ? '—' : '') || (list.includes(s) ? '自己' : '')} />
-          {t && <div className="inset center-text stack"><span className="muted small">{night.check} 號的查驗結果（{moved(night.check) && `交換後實際驗到 ${t} 號，`}{shown(t)}）</span><span className={`bold ${bad ? 'danger' : 'ok'}`} style={{ fontSize: '1.5rem' }}>{roleOf(t) ? (bad ? '狼人' : '好人') : '？'}</span>
+          {t && <div className="inset center-text stack"><span className="muted small">{night.check} 號的查驗結果（{moved(night.check) && `交換後實際驗到 ${t} 號，`}{shown(t)}）</span><span className={`bold ${bad ? 'danger' : 'ok'}`} style={{ fontSize: '1.5rem' }}>{unsure(t) ? '？' : bad ? '狼人' : '好人'}</span>{mechNote(t) && <span className="warn small">{mechNote(t)}</span>}
             {related.length > 0 && <ul className="list muted" style={{ textAlign: 'left' }}>{related.map((n) => <li key={n}>{n}</li>)}</ul>}</div>}
         </>
       );
@@ -174,7 +187,7 @@ export default function NightWizardModal({ state, night, onChange, onClose, onFi
         <>
           <p className="small">{who(list)}</p>{idleNote}
           <SeatGrid seats={seats} selected={night.psychic} tone="green" onPick={(s) => toggle('psychic', s)} disabled={(s) => deadWhy(s) || (idle ? '—' : '') || (list.includes(s) ? '自己' : '')} />
-          {t && <div className="inset center-text stack"><span className="muted small">{night.psychic} 號的真實身分{moved(night.psychic) && `（交換後實際驗到 ${t} 號）`}</span><span className="bold" style={{ fontSize: '1.5rem', color: CAMP[campNow(t)].color }}>{shown(t)}</span>
+          {t && <div className="inset center-text stack"><span className="muted small">{night.psychic} 號的真實身分{moved(night.psychic) && `（交換後實際驗到 ${t} 號）`}</span><span className="bold" style={{ fontSize: '1.5rem', color: CAMP[isMech(t) && learntNow ? campOf(learntNow, roleCamps) : campNow(t)].color }}>{isMech(t) && mechLost ? '？' : seenRole(t) || shown(t)}</span>{mechNote(t) && <span className="warn small">{mechNote(t)}</span>}
             {related.length > 0 && <ul className="list warn" style={{ textAlign: 'left' }}>{related.map((n) => <li key={n}>{n}</li>)}</ul>}</div>}
         </>
       );
@@ -182,12 +195,12 @@ export default function NightWizardModal({ state, night, onChange, onClose, onFi
     if (step.roles.includes('覺醒預言家')) {
       const pair = night.pair || [];
       const real = pair.map(actual);
-      const bad = real.length === 2 && real.some((t) => cards(t).some((x) => seerResult(x, seatCamps[t] || campOf(x, roleCamps)) === 'wolf'));
+      const bad = real.length === 2 && real.some((t) => !unsure(t) && looksWolf(t));
       return (
         <>
           <p className="small">{who(list)}</p>{idleNote}
           <SeatGrid seats={seats} selected={pair} tone={bad ? 'red' : 'green'} onPick={(s) => set({ pair: pair.includes(s) ? pair.filter((x) => x !== s) : pair.length < 2 ? [...pair, s] : pair })} disabled={(s) => deadWhy(s) || (idle ? '—' : '')} />
-          {pair.length === 2 ? <div className="inset center-text stack"><span className="muted small">{pair.join('、')} 號之中</span><span className={`bold ${bad ? 'danger' : 'ok'}`} style={{ fontSize: '1.5rem' }}>{real.every(roleOf) ? (bad ? '有狼人' : '沒有狼人') : '？'}</span>{!real.every(roleOf) && <span className="warn small">還有人沒填身分，無法判斷</span>}</div> : <p className="muted small">請選兩名存活玩家，可以包含自己</p>}
+          {pair.length === 2 ? <div className="inset center-text stack"><span className="muted small">{pair.join('、')} 號之中</span><span className={`bold ${bad ? 'danger' : 'ok'}`} style={{ fontSize: '1.5rem' }}>{bad ? '有狼人' : real.some(unsure) ? '？' : '沒有狼人'}</span>{real.filter(mechNote).map((s) => <span key={s} className="warn small">{mechNote(s)}</span>)}{!bad && !real.every(roleOf) && <span className="warn small">還有人沒填身分，無法判斷</span>}</div> : <p className="muted small">請選兩名存活玩家，可以包含自己</p>}
         </>
       );
     }
