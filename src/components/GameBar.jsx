@@ -38,7 +38,7 @@ export function GameSettings({ onClose }) {
   const mode = useStore('mode');
   const locked = recording(g);
   const clear = async () => {
-    const text = mode === 'judge' ? '開新的一局？這一局的身分和紀錄都會清空。已經結束的對局會留在「過往復盤」。' : '開新的一局？這一局的筆記會收進「過往筆記」。';
+    const text = mode === 'judge' ? '開新的一局？這一局的身分和紀錄都會清空。已經結束的對局會留在「過往復盤」。' : '開新的一局？這一局的筆記會收進「戰績」。';
     if (!await ask(text)) return;
     keepNotes();
     newGame(); onClose();

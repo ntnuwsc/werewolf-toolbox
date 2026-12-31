@@ -34,6 +34,7 @@ let state = {
   boardWheel: saved('boardWheel', { mode: 'cat', cats: [], own: [], skip: [] }, (v) => Array.isArray(v.cats)),
   history: (() => { const h = load(KEY('history')); return Array.isArray(h) ? h : []; })(),
   diary: (() => { const d = load(KEY('diary')); return Array.isArray(d) ? d : []; })(), // 玩家的過往筆記和戰績
+  short: (() => { const m = load(KEY('short')); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; })(), // 記住使用者選過的版型簡稱
   sheet: saved('sheet', { url: '', auto: true, roster: [], voids: [] }, (v) => typeof v.url === 'string'),
   // 玩家或上帝。兩邊各有自己的一局，切換時把另一邊的收在 parked
   mode: ['player', 'judge'].includes(load(KEY('mode'))) ? load(KEY('mode')) : null,

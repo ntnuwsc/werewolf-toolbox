@@ -27,5 +27,6 @@
 ## 網址
 
 - `#timer`、`#wheel`、`#notes`、`#record`：直接打開某個工具
+- `#diary`：個人戰績
 - `#wheel/board`、`#wheel/custom`：抽版型、自訂轉盤
 - `?board=狼王守衛#record`：先選好版型

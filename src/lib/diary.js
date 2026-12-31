@@ -1,32 +1,94 @@
 import { get, set } from './store';
-import { campOf } from './handbook';
+import { campOf, canonRole, handbook, roleInfo } from './handbook';
 import { seatsOf } from './game';
-import { isBlank, notesText, readNotes, VAGUE } from './notes';
+import { isoDay } from './shorthand';
+import { isBlank, notesText, readNotes, VAGUE, wolfPit } from './notes';
 
-// 過往筆記和個人戰績。只存在這台裝置，最多 200 局
+// 個人戰績。只存在這台裝置。一筆是一局：
+// { id, at: 記錄的時間, date: 'YYYY-MM-DD', board, role, camp: 變動陣營最後的陣營, win: true｜false｜null, me: 號碼, first: 首夜出局, sheriff: 當過警長, votes: 放逐票數, hits: 投中狼人數, text: 筆記 }
+// first、sheriff 沒填是 null，不列入計算。戰績最多 2000 局，筆記內容留最近 200 局
+const MAX = 2000;
+const NOTES = 200;
 export const hasNotes = (data) => Object.values(data.seats).some((n) => !isBlank(n)) || Object.values(data.free).some(Boolean) || Object.keys(data.votes || {}).length > 0;
+export const dateOf = (d) => d.date || isoDay(new Date(d.at)); // 1.4 版的舊資料沒有 date
+const order = (a, b) => dateOf(b).localeCompare(dateOf(a)) || b.at - a.at;
+const newId = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-// 把這一局的筆記收起來。win：true｜false｜null（不記輸贏）
-export function keepNotes(win = null) {
+function store(list) {
+  let left = NOTES;
+  set({ diary: list.sort(order).slice(0, MAX).map((d) => { if (!d.text) return d; left -= 1; return left >= 0 ? d : { ...d, text: '' }; }) });
+}
+export const addGames = (games) => { const now = Date.now(); store([...games.map((g, i) => ({ id: newId(), at: now + i, ...g })), ...get().diary]); };
+export const saveGame = (id, patch) => store(get().diary.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+export const removeGame = (id) => set({ diary: get().diary.filter((d) => d.id !== id) });
+
+// 從這一局的筆記先帶入：身分、放逐票數、投給自己標記為狼的人幾次
+export function draftFromNotes(g, data) {
+  const pit = wolfPit(data, seatsOf(g));
+  const cast = data.me ? Object.entries(data.votes || {}).filter(([d]) => d !== 'up').flatMap(([, r]) => Object.values(r)).map((b) => b[data.me]).filter(Boolean) : [];
+  return { date: isoDay(), board: g.board || '', role: (data.me && data.seats[data.me]?.role) || '', camp: null, win: null, me: data.me || null, first: null, sheriff: null, votes: cast.length || null, hits: cast.length ? cast.filter((t) => pit.includes(t)).length : null };
+}
+// 把這一局的筆記收起來。沒有筆記也沒有勝敗時不留
+export function keepNotes(draft = null) {
   const { game: g, diary, mode } = get();
   const data = readNotes(g.id);
-  if (mode !== 'player' || (!hasNotes(data) && win === null)) return false;
-  const role = data.me ? data.seats[data.me]?.role || '' : '';
-  const item = { id: g.id, at: Date.now(), board: g.board || '', seats: g.seats, me: data.me || null, role, win, text: notesText(data, g, seatsOf(g)) };
-  set({ diary: [item, ...diary.filter((d) => d.id !== g.id)].slice(0, 200) });
+  if (mode !== 'player' || (!hasNotes(data) && !draft)) return false;
+  const item = { ...(draft || draftFromNotes(g, data)), id: g.id, at: Date.now(), text: hasNotes(data) ? notesText(data, g, seatsOf(g)) : '' };
+  store([item, ...diary.filter((d) => d.id !== g.id)]);
   return true;
 }
 
-const VAGUE_CAMP = { 狼: 'wolf', 第三方: 'third' };
-function side(role) {
+/* ---------- 文字 ---------- */
+export const RESULT = (w) => (w === true ? '勝' : w === false ? '敗' : '');
+export function lineOf(d, year = false) {
+  const [y, m, day] = dateOf(d).split('-').map(Number);
+  const when = `${year || y !== new Date().getFullYear() ? `${y}/` : ''}${m}/${day}`;
+  return `${[when, d.board, d.role].filter(Boolean).join(' ')}${RESULT(d.win) && `（${RESULT(d.win)}）`}`;
+}
+export const sameGame = (a, b) => dateOf(a) === dateOf(b) && a.board === b.board && a.role === b.role && a.win === b.win;
+
+/* ---------- 統計：全部由紀錄算出 ---------- */
+export const SIDES = { good: '好人', wolf: '狼人', third: '第三方' };
+export const isVariable = (role) => Boolean(role) && roleInfo(role)?.camp === 'variable';
+export function side(d) {
+  const { role } = d;
+  if (d.camp) return d.camp;
   if (!role) return null;
-  if (VAGUE.some((v) => v[0] === role)) return VAGUE_CAMP[role] || 'good';
+  if (VAGUE.some((v) => v[0] === role)) return { 狼: 'wolf', 第三方: 'third' }[role] || 'good';
+  if (!roleInfo(role)) return role.includes('狼') ? 'wolf' : null; // 手冊沒有的角色不猜陣營
   const camp = campOf(role);
   return camp === 'variable' ? null : camp === 'wolf' || camp === 'third' ? camp : 'good';
 }
-// 只算有記輸贏的局
-export function diaryStats(diary) {
-  const done = diary.filter((d) => d.win !== null);
-  const rate = (list) => ({ total: list.length, win: list.filter((d) => d.win).length });
-  return [['全部', rate(done)], ['好人', rate(done.filter((d) => side(d.role) === 'good'))], ['狼人', rate(done.filter((d) => side(d.role) === 'wolf'))], ['第三方', rate(done.filter((d) => side(d.role) === 'third'))]].filter(([, r], i) => i === 0 || r.total);
+const rate = (list) => ({ total: list.length, win: list.filter((d) => d.win).length });
+const group = (list, key) => {
+  const map = new Map();
+  list.forEach((d) => { const k = key(d); if (k) map.set(k, [...(map.get(k) || []), d]); });
+  return [...map].map(([name, l]) => ({ name, ...rate(l) })).sort((a, b) => b.total - a.total || b.win / b.total - a.win / a.total);
+};
+const roleKey = (d) => (d.role ? canonRole(d.role) : '');
+export const boardKey = (d) => (d.board ? handbook().boards.find((b) => b.name === d.board || b.aliases.includes(d.board))?.name || d.board : '');
+
+// 篩選條件寫在網址：s 陣營、r 身分、b 版型、t 期間
+export const RANGES = { 30: '近 30 天', 90: '近 90 天', y: '今年' };
+export function filterDiary(diary, q) {
+  const from = q.t === 'y' ? `${new Date().getFullYear()}-01-01` : RANGES[q.t] ? isoDay(new Date(Date.now() - Number(q.t) * 864e5)) : '';
+  return diary.filter((d) => dateOf(d) >= from && (!q.s || side(d) === q.s) && (!q.r || roleKey(d) === q.r) && (!q.b || boardKey(d) === q.b));
 }
+export function diaryStats(list) {
+  const done = list.filter((d) => typeof d.win === 'boolean').sort(order); // 新的在前
+  let streak = 0;
+  while (streak < done.length && done[streak].win === done[0].win) streak += 1;
+  let best = 0; let run = 0;
+  done.forEach((d) => { run = d.win ? run + 1 : 0; best = Math.max(best, run); });
+  const known = list.filter((d) => typeof d.first === 'boolean');
+  const voted = list.filter((d) => side(d) === 'good' && d.votes > 0);
+  return {
+    all: rate(done), sides: Object.keys(SIDES).map((k) => ({ key: k, name: SIDES[k], ...rate(done.filter((d) => side(d) === k)) })).filter((x) => x.total),
+    recent: done.slice(0, 10), streak: done.length ? { n: streak, win: done[0].win } : null, best,
+    roles: group(done, roleKey), boards: group(done, boardKey),
+    first: { total: known.length, win: known.filter((d) => d.first).length },
+    sheriff: rate(done.filter((d) => d.sheriff)),
+    votes: { total: voted.reduce((s, d) => s + d.votes, 0), win: voted.reduce((s, d) => s + (d.hits || 0), 0) }
+  };
+}
+export const percent = (r) => (r.total ? `${Math.round((r.win / r.total) * 100)}%` : '—');

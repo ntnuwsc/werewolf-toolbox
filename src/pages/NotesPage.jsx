@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, BookMarked, Copy, Plus, Trophy, X } from 'lucide-react';
 import GameBar from '../components/GameBar';
 import RolePicker from '../components/RolePicker';
-import Diary, { FinishNotes } from '../components/Diary';
+import { FinishNotes } from '../components/Diary';
 import NoteVotes from '../components/NoteVotes';
 import { boardRoles, campOf } from '../lib/handbook';
 import { ask, edit as editGame, say, useStore } from '../lib/store';
@@ -12,10 +12,8 @@ import { hasNotes } from '../lib/diary';
 import { claimLines, notesText, reportsOn, wolfPit, EMPTY, RUN, TAGS, dayLabel, daysOf, readNotes, roleColor, sameVotes, voteRounds, writeNotes } from '../lib/notes';
 
 // 私人筆記。只存在這台裝置；開新的一局就是新的一份。人數、版型、上警、出局和其他工具共用
-// 網址 #notes/diary 是過往筆記，#notes/編號 是其中一份
-export default function NotesPage({ sub }) {
+export default function NotesPage() {
   const g = useStore('game');
-  if (sub === 'diary' || sub.startsWith('t')) return <Diary open={sub} />;
   return <Notes key={g.id} g={g} />;
 }
 
@@ -133,7 +131,7 @@ function Notes({ g }) {
           {claims.length > 0 && <ul className="claims list">{claims.map((c) => <li key={c.seat}><b>{c.seat} 號{c.claim && `跳${c.claim}`}</b>{c.text && `：${c.text}`}</li>)}</ul>}
         </section>
       )}
-      <div className="row"><button type="button" className="btn grow" onClick={() => setEnding(true)}><Trophy size={17} />這一局打完了</button><button type="button" className="btn grow" onClick={() => go('notes', 'diary')}><BookMarked size={17} />個人戰績</button></div>
+      <div className="row"><button type="button" className="btn grow" onClick={() => setEnding(true)}><Trophy size={17} />這一局打完了</button><button type="button" className="btn grow" onClick={() => go('diary')}><BookMarked size={17} />個人戰績</button></div>
       {ending && <FinishNotes g={g} data={data} onMe={(me) => update({ me })} onClose={() => setEnding(false)} />}
       <NoteVotes g={g} data={data} day={day} seats={seats} onVotes={(votes) => update({ votes })} />
     </>

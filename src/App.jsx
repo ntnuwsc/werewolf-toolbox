@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, Dices, Moon, NotebookPen, ScrollText, Sun, Sunset, Timer, VolumeX } from 'lucide-react';
+import { ArrowLeftRight, Dices, Moon, NotebookPen, ScrollText, Sun, Sunset, Timer, Trophy, VolumeX } from 'lucide-react';
 import { Modal } from './components/ui';
 import { useStore, useToast, useQuestion, set, get, say } from './lib/store';
 import { go, useRoute } from './lib/route';
@@ -13,9 +13,10 @@ import { ModeModal, ModeStart } from './components/ModeModal';
 import TimerPage from './pages/TimerPage';
 import WheelPage from './pages/WheelPage';
 import NotesPage from './pages/NotesPage';
+import DiaryPage from './pages/DiaryPage';
 import RecordPage from './pages/RecordPage';
 
-const NAV = [['timer', '計時器', Timer, TimerPage], ['wheel', '轉盤', Dices, WheelPage], ['notes', '私人筆記', NotebookPen, NotesPage], ['record', '復盤記錄', ScrollText, RecordPage]];
+const NAV = [['timer', '計時器', Timer, TimerPage], ['wheel', '轉盤', Dices, WheelPage], ['notes', '私人筆記', NotebookPen, NotesPage], ['diary', '戰績', Trophy, DiaryPage], ['record', '復盤記錄', ScrollText, RecordPage]];
 const THEMES = { light: ['淺色', Sun], gray: ['護眼灰', Sunset], dark: ['深色', Moon] };
 
 function MiniTimer() {
