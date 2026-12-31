@@ -15,7 +15,7 @@ function Doubt({ row, onPick }) {
     <>
       {[['boards', 'board', row.boardWord, '版型'], ['roles', 'role', row.roleWord, '身分']].map(([list, key, word, label]) => row[list].length > 0 && !row.fixed?.[key] && (
         <div key={key} className="stack" style={{ gap: '.35rem' }}><span className="small warn bold">「{word}」是哪個{label}？</span>
-          <div className="row wrap" style={{ gap: '.35rem' }}>{row[list].slice(0, 12).map((n) => <button key={n} type="button" className="chip" onClick={() => onPick(key, n)}>{n}</button>)}</div></div>
+          <div className="row wrap" style={{ gap: '.35rem' }}>{row[list].slice(0, 12).map((n) => <button key={n} type="button" className="chip" onClick={() => onPick(key, n)}>{n}</button>)}<button type="button" className="chip" onClick={() => onPick(key, word)}>都不是，就記「{word}」</button></div></div>
       ))}
     </>
   );
@@ -42,6 +42,7 @@ export default function QuickAdd({ onClose }) {
   // 欄位改過的以欄位為準，直到再改文字
   const edit = (next) => {
     const keys = Object.keys(next).filter((k) => next[k] !== draft[k]);
+    if (keys.includes('board') && rows[0]?.boardWord) learn(rows[0].boardWord, next.board); // 簡稱認錯時，改過就記住新的
     setManual({ ...manual, ...Object.fromEntries(keys.map((k) => [k, next[k]])) });
     setTyped(Object.fromEntries(Object.entries(typed).filter(([k]) => !keys.includes(k))));
   };
@@ -55,7 +56,7 @@ export default function QuickAdd({ onClose }) {
   const dup = rows.filter((r) => diary.some((d) => sameGame(d, asGame(r))));
   const list = many ? rows.filter((r) => !(skip && dup.includes(r))) : [];
   const waiting = many ? list.filter(open).length : 0;
-  const ready = many ? list.length > 0 && !waiting : (draft.board || draft.role) && !rows.some((r) => (r.boards.length && draft.board === r.boardWord) || (r.roles.length && draft.role === r.roleWord));
+  const ready = many ? list.length > 0 && !waiting : (draft.board || draft.role) && !rows.some((r) => (r.boards.length && !r.fixed?.board && draft.board === r.boardWord) || (r.roles.length && !r.fixed?.role && draft.role === r.roleWord));
   const save = () => { addGames(many ? list.map(asGame) : [draft]); say(many ? `已加入 ${list.length} 局` : `已記下：${lineOf(draft)}`); onClose(); };
   return (
     <Modal title="記一局" icon={<PenLine size={19} />} onClose={onClose}
@@ -64,7 +65,7 @@ export default function QuickAdd({ onClose }) {
         <textarea className="field" rows={Math.min(6, Math.max(1, text.split('\n').length))} style={{ resize: 'none' }} placeholder="12/31 機通 狼人（敗）" value={text} onChange={(e) => change(e.target.value)} />
         <span className="muted small">日期、版型、身分、勝敗。版型可以打簡稱，沒寫日期就是今天。貼上很多行可以一次加入。</span></label>
       {!many && rows[0] && <Doubt row={rows[0]} onPick={(k, n) => choose(rows[0], k, n)} />}
-      {!many && rows[0]?.warn.filter((w) => w.includes('「')).map((w) => <p key={w} className="small warn">{w}</p>)}
+      {!many && rows[0]?.warn.filter((w) => w.includes('「')).map((w) => <p key={w} className={`small ${w.startsWith('「') ? 'muted' : 'warn'}`}>{w}</p>)}
       {!many && <GameForm value={draft} onChange={edit} />}
       {!many && diary.some((d) => sameGame(d, draft)) && <p className="small warn">已經有一局一樣的記錄，確定是另一局再記。</p>}
       {many && dup.length > 0 && <label className="check small"><input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />略過 {dup.length} 局已經記過的</label>}

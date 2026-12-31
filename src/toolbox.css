@@ -106,3 +106,7 @@ button.stat[aria-pressed="true"] { border: 2px solid var(--accent-text); }
 .list-btn.game small.ok { color: var(--ok); }
 .list-btn.game small.danger { color: var(--danger); }
 input[type="date"].field { min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; }
+/* 上帝照著念的口白（和輔助程式相同） */
+.say { font-size: 1.1rem; font-weight: 700; line-height: 1.5; padding: .55rem .8rem; border-left: 4px solid var(--accent-text); background: var(--bg-primary); border-radius: 0 8px 8px 0; }
+.say .small { display: block; font-weight: 400; }
+.say.end { border-left-color: var(--border-color); }

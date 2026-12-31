@@ -1,3 +1,4 @@
+import { plain } from '../lib/shorthand';
 import { useState } from 'react';
 import { ExternalLink, Minus, Plus, Search, Settings2 } from 'lucide-react';
 import { Modal } from './ui';
@@ -7,7 +8,8 @@ import { keepNotes } from '../lib/diary';
 import { boardLink, useHandbook } from '../lib/handbook';
 
 // many：可以一次挑好幾個（版型轉盤用），value 是名稱清單
-export function BoardPicker({ value, onPick, onClose, many = false }) {
+// free：可以直接用手冊沒有的名稱（個人戰績用）
+export function BoardPicker({ value, onPick, onClose, many = false, free = false }) {
   const book = useHandbook();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('全部');
@@ -19,11 +21,12 @@ export function BoardPicker({ value, onPick, onClose, many = false }) {
   const shown = found.filter((b) => cat === '全部' || b.category.includes(cat));
   return (
     <Modal title={many ? '加入轉盤的版型' : '選擇版型'} onClose={onClose} z={150} footer={many && <button type="button" className="btn primary" onClick={onClose}>完成（已選 {value.length} 個）</button>}>
-      <label className="row field" style={{ padding: '0 .8rem' }}><Search size={16} className="muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋版型或角色" aria-label="搜尋版型或角色" style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', outline: 'none', minHeight: 42 }} /></label>
+      <label className="row field" style={{ padding: '0 .8rem' }}><Search size={16} className="muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={free ? '搜尋，或打手冊沒有的版型' : '搜尋版型或角色'} aria-label="搜尋版型或角色" style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', outline: 'none', minHeight: 42 }} /></label>
       <div className="scroll-x">{cats.map((c) => <button key={c} type="button" aria-pressed={cat === c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{c} {count(c)}</button>)}</div>
       {!many && <button type="button" className={`list-btn ${value ? '' : 'on'}`} onClick={() => { onPick(null); onClose(); }}>不選版型<small>角色從手冊全部角色選</small></button>}
       {shown.map((b) => <button key={b.name} type="button" aria-pressed={many ? value.includes(b.name) : value === b.name} className={`list-btn ${(many ? value.includes(b.name) : value === b.name) ? 'on' : ''}`} onClick={() => { onPick(b.name); if (!many) onClose(); }}>{b.name}<small>{b.category.join('、')}・{b.players} 人</small></button>)}
-      {!shown.length && <p className="muted small">找不到符合的版型</p>}
+      {free && plain(word) && !book.boards.some((b) => b.name === plain(word)) && <button type="button" className="list-btn" onClick={() => { onPick(plain(word)); onClose(); }}>就記「{plain(word)}」<small>手冊沒有也可以記</small></button>}
+      {!free && !shown.length && <p className="muted small">找不到符合的版型</p>}
     </Modal>
   );
 }

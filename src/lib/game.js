@@ -23,29 +23,46 @@ const note = (g, text) => { g.log.push({ n: ++g.seq, day: g.day, phase: g.phase,
 export const PHASE = (g) => ({ setup: '還沒開始', night: `第 ${g.day} 夜`, day: `第 ${g.day} 天`, over: '已結束' }[g.phase]);
 
 /* ---------- 開槍與殉情提醒 ---------- */
+// 機械狼學到的角色。學的當下對方還沒填身分時，等填好再補
+export const learnedOf = (g) => g.used.learned?.['機械狼'] || (g.roles[g.used.learnedSeat] ? canonRole(g.roles[g.used.learnedSeat]) : null);
 function gunCheck(g, seat, role, cause) {
   const king = ['狼王', '覺醒狼王'].includes(role);
+  if (role === '機械狼' && learnedOf(g) === '獵人') role = '獵人'; // 學到獵人後，開槍條件和獵人相同
   if (role === '白狼王') return cause === 'explode' ? { can: true, why: '自爆時可以帶走一名玩家' } : null;
   if (role !== '獵人' && !king) return null;
   if (cause === 'explode') return null;
   if (cause === 'dream' && role === '獵人') return { can: false, why: '被夢遊出局，不能開槍' };
   if (cause === 'poison') return { can: false, why: '被毒出局，不能開槍' };
+  if (cause === 'fear') return { can: false, why: '當晚被夢魘恐懼，失去技能，不能開槍' };
+  if (cause === 'follow') return { can: false, why: '跟隨出局，不能開槍' };
   if (cause === 'charm') return { can: null, why: '殉情出局，請依角色互動判定決定' };
   if (king && !missingRoles(g).length && !aliveOf(g).some((s) => campAt(g, s) === 'wolf')) return { can: false, why: '是場上最後一名狼人，不能開槍' };
   if (cause === 'wolf') return { can: true, why: '被狼人擊殺出局，可以開槍' };
   if (cause === 'exile') return { can: true, why: '被放逐出局，可以開槍' };
   return { can: null, why: '請依出局原因和角色互動判定決定能不能開槍' };
 }
-function knock(g, seats, cause) {
+function knock(g, seats, cause, feared = null) {
   const hit = seats.filter((s) => isAlive(g, s));
   hit.forEach((s) => { g.out[s] = { day: g.day, phase: g.phase, cause: typeof cause === 'function' ? cause(s) : cause }; });
   // 全部出局後再判斷，才知道狼王是不是最後一狼
   hit.forEach((s) => {
     const role = canonRole(g.roles[s]);
     const why = g.out[s].cause;
-    const charmed = g.used.charmed;
+    const { charmed, bound, idols } = g.used;
+    // 尋香魅影：到下一晚前，綁定的一方出局，另一方跟隨出局
+    if (bound?.includes(s)) {
+      const other = bound.find((x) => x !== s);
+      g.used.bound = null;
+      g.used.once = { ...g.used.once, 尋香魅影: true };
+      if (isAlive(g, other)) g.guns.push({ seat: s, role, kind: 'bind', target: other, can: true, why: `和 ${other} 號被尋香魅影綁定，${other} 號會跟隨出局` });
+    }
+    // 覺醒孤獨少女：偶像被放逐就轉為狼人，其他原因出局就繼承身分
+    const girl = seatsOf(g).find((x) => canonRole(g.roles[x]) === '覺醒孤獨少女');
+    if (girl && role && idols?.['覺醒孤獨少女'] === s && isAlive(g, girl) && !g.used.once?.['孤獨少女轉變']) {
+      g.guns.push({ seat: s, role, kind: 'heir', target: girl, turn: why === 'exile', can: true, why: why === 'exile' ? `偶像被放逐，${girl} 號覺醒孤獨少女轉變為狼人陣營` : `偶像出局，${girl} 號覺醒孤獨少女繼承「${role}」` });
+    }
     if (role === '狼美人' && charmed && isAlive(g, charmed)) g.guns.push({ seat: s, role, kind: 'charm', target: charmed, can: why !== 'duel', why: why === 'duel' ? `被騎士決鬥，${charmed} 號不會殉情` : `${charmed} 號被魅惑，會殉情出局` });
-    const check = gunCheck(g, s, role, why);
+    const check = gunCheck(g, s, role, s === feared && why !== 'poison' ? 'fear' : why);
     if (check) g.guns.push({ seat: s, role, shots: role === '覺醒狼王' ? 2 : 1, ...check });
   });
 }
@@ -92,22 +109,24 @@ export const finishNight = (d) => edit((g) => {
   g.used.lastDreamed = d.dreamed || null;
   ['魔術師', '狼術師'].forEach((r) => { const p = n.swaps?.[r]; if (p?.length === 2) g.used.swapped[r] = [...(g.used.swapped[r] || []), ...p]; });
   const m = d.memo || {};
-  g.used = { ...g.used, last: m.last || {}, once: { ...g.used.once, ...m.once }, idols: { ...g.used.idols, ...m.idols }, learned: { ...g.used.learned, ...m.learned }, charmed: m.charmed || null, cursed: m.cursed || null, silenced: m.silenced || null, bear: m.bear || null };
+  g.used = { ...g.used, last: m.last || {}, once: { ...g.used.once, ...m.once }, idols: { ...g.used.idols, ...m.idols }, learned: { ...g.used.learned, ...m.learned }, charmed: m.charmed || null, cursed: m.cursed || null, silenced: m.silenced || null, bear: m.bear || null,
+    learnedSeat: m.learnedSeat || g.used.learnedSeat || null, bound: m.bound || null, lastBound: m.lastBound || null }; // bound：尋香魅影，到下一晚前有效
+  Object.entries(m.past || {}).forEach(([k, s]) => { g.used.past = { ...g.used.past, [k]: [...(g.used.past?.[k] || []), s] }; }); // 整場不能重複的對象（黑蝙蝠）
   g.night = {};
   g.vote = {}; g.election = {}; g.tied = []; g.dayClosed = false;
-  g.pending = { seats: d.casualties, causes: d.causes || {} };
+  g.pending = { seats: d.casualties, causes: d.causes || {}, feared: d.feared || null };
   g.phase = 'day';
   if (!(g.sheriff && !g.sheriffDone)) dawn(g);
 }, '天亮');
 
 function dawn(g) {
-  const { causes } = g.pending;
+  const { causes, feared } = g.pending;
   const seats = g.pending.seats.filter((s) => isAlive(g, s)); // 競選時已經自爆的不重複公布
   g.pending = null;
   note(g, seats.length ? `公布死訊：${list(seats)}出局` : '公布死訊：平安夜');
   if (g.used.silenced && !seats.includes(g.used.silenced)) note(g, `${g.used.silenced} 號今天被禁言`);
   // 死訊算在夜晚的出局
-  knock(g, seats, (s) => causes[s] || 'night');
+  knock(g, seats, (s) => causes[s] || 'night', feared);
   seats.forEach((s) => { if (g.out[s]) g.out[s].phase = 'night'; });
 }
 
@@ -147,7 +166,7 @@ export const saveVote = (record, out) => edit((g) => {
   } else note(g, record ? '平票，沒有人被放逐' : '沒有放逐投票');
 }, '放逐投票');
 
-export const CAUSES = { explode: '自爆', shoot: '開槍帶走', duel: '騎士決鬥', charm: '殉情', other: '其他原因' };
+export const CAUSES = { explode: '自爆', shoot: '開槍帶走', duel: '騎士決鬥', charm: '殉情', follow: '跟隨出局', other: '其他原因' };
 export const recordOut = ({ cause, by, targets, text }) => edit((g) => {
   const t = list(targets);
   note(g, {
@@ -155,16 +174,32 @@ export const recordOut = ({ cause, by, targets, text }) => edit((g) => {
     shoot: `${by} 號開槍帶走 ${t}`,
     duel: `${by} 號騎士決鬥，${t}出局`,
     charm: `${t}殉情出局`,
+    follow: `${t}跟隨出局`,
     other: `${t}出局${text ? `（${text}）` : ''}`
   }[cause]);
-  if (cause === 'shoot') g.guns = g.guns.filter((x) => !(x.seat === by && x.kind !== 'charm'));
+  if (cause === 'shoot') g.guns = g.guns.filter((x) => !(x.seat === by && !x.kind));
   if (cause === 'charm') g.guns = g.guns.filter((x) => x.kind !== 'charm');
+  if (cause === 'follow') g.guns = g.guns.filter((x) => x.kind !== 'bind');
   // 自爆、決鬥到狼人之後直接入夜，今天不會有放逐投票
   if (cause === 'explode' || (cause === 'duel' && !targets.includes(by))) g.dayClosed = true;
   knock(g, targets, cause);
 }, '出局');
 export const dropGun = (gun, text) => edit((g) => { g.guns = g.guns.filter((x) => !(x.seat === gun.seat && x.kind === gun.kind)); if (text) note(g, text); }, '開槍處理');
-export const revive = (seat) => edit((g) => { delete g.out[seat]; note(g, `${seat} 號恢復存活`); }, '恢復存活');
+// 覺醒孤獨少女：轉變為狼人，或繼承偶像的身分
+export const inherit = (gun) => edit((g) => {
+  const girl = gun.target;
+  g.guns = g.guns.filter((x) => x.kind !== 'heir');
+  g.used.once = { ...g.used.once, 孤獨少女轉變: true };
+  if (gun.turn) g.camps[girl] = 'wolf';
+  else {
+    g.roles[girl] = gun.role;
+    delete g.camps[girl];
+    if (gun.role === '女巫') Object.assign(g.used, { antidote: false, poison: false }); // 繼承女巫會獲得兩瓶藥劑
+    if (gun.role === '攝夢人') g.used.lastDreamed = null;
+  }
+  note(g, gun.turn ? `${girl} 號覺醒孤獨少女轉變為狼人陣營` : `${girl} 號覺醒孤獨少女繼承「${gun.role}」`);
+}, '覺醒孤獨少女');
+export const revive = (seat) => edit((g) => { delete g.out[seat]; g.guns = g.guns.filter((x) => x.seat !== seat); note(g, `${seat} 號恢復存活`); }, '恢復存活');
 export const moveBadge = (seat) => edit((g) => {
   note(g, seat ? `${g.sheriffSeat} 號把警徽移交給 ${seat} 號` : `${g.sheriffSeat} 號撕毀警徽`);
   g.sheriffSeat = seat; if (!seat) g.badgeLost = true;
@@ -180,7 +215,8 @@ export const reminders = (g) => [
   g.used.bear && `熊${g.used.bear === 'roar' ? '咆哮了' : '沒有咆哮'}，天亮時公布`,
   g.used.silenced && isAlive(g, g.used.silenced) && `${g.used.silenced} 號今天被禁言`,
   g.used.cursed && isAlive(g, g.used.cursed) && `${g.used.cursed} 號被詛咒，放逐投票時自動加 1 票，投票結束後再公布`,
-  g.used.charmed && isAlive(g, g.used.charmed) && `${g.used.charmed} 號被魅惑，狼美人出局時會殉情`
+  g.used.charmed && isAlive(g, g.used.charmed) && `${g.used.charmed} 號被魅惑，狼美人出局時會殉情`,
+  g.used.bound?.every((s) => isAlive(g, s)) && `${g.used.bound.join('、')} 號被尋香魅影綁定，一方出局時會提醒你處理`
 ].filter(Boolean);
 export const addNote = (text) => edit((g) => note(g, text), '備註');
 export const enterNight = () => edit((g) => {

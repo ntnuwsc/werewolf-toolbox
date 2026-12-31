@@ -19,13 +19,15 @@ function match(word, items) {
   }
   return [];
 }
+// 手冊沒有的名稱照打的記，只拿掉會影響判讀的空格和標點
+export const plain = (s) => tidy(s).replace(/[\s(),、・|;]+/g, '');
 export function findBoards(word) {
   const { boards } = handbook();
   const known = get().short[word];
-  if (known && boards.some((b) => b.name === known)) return [known];
+  if (known && (known === word || boards.some((b) => b.name === known))) return [known]; // known === word：選過「就記這個名稱」
   return match(word, boards.map((b) => [b.name, [b.name, ...b.aliases]]));
 }
-export const learn = (word, board) => { if (word && board && word !== board) set({ short: { ...get().short, [word]: board } }); };
+export const learn = (word, board) => { if (word && board && !handbook().boards.some((b) => b.name === word)) set({ short: { ...get().short, [word]: board } }); };
 
 const exactRole = (w) => {
   if (w === '村民') return '平民';
@@ -74,7 +76,8 @@ export function readLine(line) {
     const w = words[0];
     for (let i = 1; i < w.length; i += 1) if (exactRole(w.slice(i))) { words = [w.slice(0, i), w.slice(i)]; break; }
   }
-  if (words.length > 1 && !exactRole(words.at(-1)) && exactRole(words[0])) words = [...words.slice(1), words[0]];
+  // 身分寫在前面也認得。兩個都說得通時，照「版型 身分」的順序
+  if (words.length > 1 && !exactRole(words.at(-1)) && exactRole(words[0]) && (findBoards(words.at(-1)).length || !findBoards(words[0]).length)) words = [...words.slice(1), words[0]];
   const single = words.length === 1 && exactRole(words[0]) && words[0] !== '';
   const roleWord = words.length > 1 || single ? words.at(-1) : '';
   const boardWord = words.slice(0, roleWord ? -1 : undefined).join('');
@@ -85,9 +88,9 @@ export function readLine(line) {
   const warn = [];
   if (day.bad) warn.push(`看不懂日期「${day.bad}」，先記成今天`);
   if (!boardWord) warn.push('沒有寫版型');
-  else if (!boards.length) warn.push(`手冊沒有「${boardWord}」，照你打的記`);
+  else if (!boards.length || (boards[0] === boardWord && !handbook().boards.some((b) => b.name === boardWord))) warn.push(`「${boardWord}」不在手冊上，會照你打的記`);
   if (!roleWord) warn.push('沒有寫身分');
-  else if (!roles.length) warn.push(`手冊沒有角色「${roleWord}」，照你打的記，不算進陣營勝率`);
+  else if (!roles.length) warn.push(`「${roleWord}」不在手冊上，會照你打的記`);
   if (res.win === null) warn.push('沒有寫勝敗');
   return { date: day.date, board, role, win: res.win, me, boardWord, boards: boards.length > 1 ? boards : [], roleWord, roles: roles.length > 1 ? roles : [], warn };
 }

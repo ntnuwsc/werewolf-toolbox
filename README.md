@@ -30,3 +30,8 @@
 - `#diary`：個人戰績
 - `#wheel/board`、`#wheel/custom`：抽版型、自訂轉盤
 - `?board=狼王守衛#record`：先選好版型
+
+## 和輔助程式比對
+
+每次修改前先取得 werewolf-system 的最新版，執行 `node scripts/compare.mjs ../werewolf-system`。
+顯示「不同」或「有更新」時，先把規則搬過來；看完並處理好後加 `--done` 記下來。

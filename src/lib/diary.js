@@ -18,8 +18,10 @@ function store(list) {
   let left = NOTES;
   set({ diary: list.sort(order).slice(0, MAX).map((d) => { if (!d.text) return d; left -= 1; return left >= 0 ? d : { ...d, text: '' }; }) });
 }
-export const addGames = (games) => { const now = Date.now(); store([...games.map((g, i) => ({ id: newId(), at: now + i, ...g })), ...get().diary]); };
-export const saveGame = (id, patch) => store(get().diary.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+// 陣營只有變動陣營和手冊沒有的角色需要另外記；手冊沒有的角色沿用上次選的陣營
+const tidyCamp = (d) => ({ ...d, camp: needsCamp(d.role) ? d.camp || (roleInfo(d.role) ? null : get().diary.find((x) => x.role === d.role && x.camp)?.camp || null) : null });
+export const addGames = (games) => { const now = Date.now(); store([...games.map((g, i) => ({ id: newId(), at: now + i, ...tidyCamp(g) })), ...get().diary]); };
+export const saveGame = (id, patch) => store(get().diary.map((d) => (d.id === id ? tidyCamp({ ...d, ...patch }) : d)));
 export const removeGame = (id) => set({ diary: get().diary.filter((d) => d.id !== id) });
 
 // 從這一局的筆記先帶入：身分、放逐票數、投給自己標記為狼的人幾次
@@ -33,7 +35,7 @@ export function keepNotes(draft = null) {
   const { game: g, diary, mode } = get();
   const data = readNotes(g.id);
   if (mode !== 'player' || (!hasNotes(data) && !draft)) return false;
-  const item = { ...(draft || draftFromNotes(g, data)), id: g.id, at: Date.now(), text: hasNotes(data) ? notesText(data, g, seatsOf(g)) : '' };
+  const item = { ...tidyCamp(draft || draftFromNotes(g, data)), id: g.id, at: Date.now(), text: hasNotes(data) ? notesText(data, g, seatsOf(g)) : '' };
   store([item, ...diary.filter((d) => d.id !== g.id)]);
   return true;
 }
@@ -49,7 +51,7 @@ export const sameGame = (a, b) => dateOf(a) === dateOf(b) && a.board === b.board
 
 /* ---------- 統計：全部由紀錄算出 ---------- */
 export const SIDES = { good: '好人', wolf: '狼人', third: '第三方' };
-export const isVariable = (role) => Boolean(role) && roleInfo(role)?.camp === 'variable';
+export const needsCamp = (role) => Boolean(role) && !VAGUE.some((v) => v[0] === role) && (!roleInfo(role) || roleInfo(role).camp === 'variable');
 export function side(d) {
   const { role } = d;
   if (d.camp) return d.camp;

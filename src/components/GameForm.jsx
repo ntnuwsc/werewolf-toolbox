@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import RolePicker from './RolePicker';
 import { BoardPicker } from './GameBar';
-import { boardRoles, canonRole, useHandbook } from '../lib/handbook';
+import { boardRoles, canonRole, roleInfo, useHandbook } from '../lib/handbook';
 import { roleColor } from '../lib/notes';
-import { isVariable, SIDES } from '../lib/diary';
+import { needsCamp, side, SIDES } from '../lib/diary';
 import { isoDay } from '../lib/shorthand';
 
 const Choice = ({ label, value, options, onPick }) => (
@@ -29,8 +29,8 @@ export default function GameForm({ value: d, onChange, seat = true }) {
       </div>
       <button type="button" className="list-btn" onClick={() => setOpen('board')} aria-label="選版型"><span className="ellipsis">{d.board || '選版型'}</span><small>版型</small></button>
       <button type="button" className="list-btn" aria-expanded={open === 'role'} aria-label="選身分" onClick={() => setOpen(open === 'role' ? null : 'role')}><span style={{ color: d.role ? roleColor(d.role) : undefined }}>{d.role || '選身分'}</span><small>身分</small></button>
-      {open === 'role' && <RolePicker key={d.board} value={d.role} boardRoles={board ? boardRoles(board) : []} onPick={(r) => { put({ role: r ? (book.roles[canonRole(r)] ? canonRole(r) : r) : '', camp: null }); setOpen(null); }} />}
-      {isVariable(d.role) && <Choice label="最後的陣營" value={d.camp} options={Object.entries(SIDES)} onPick={(v) => put({ camp: v })} />}
+      {open === 'role' && <RolePicker free key={d.board} value={d.role} boardRoles={board ? boardRoles(board) : []} onPick={(r) => { put({ role: r ? (book.roles[canonRole(r)] ? canonRole(r) : r) : '', camp: null }); setOpen(null); }} />}
+      {needsCamp(d.role) && <Choice label={roleInfo(d.role) ? '最後的陣營' : '哪個陣營'} value={side(d)} options={Object.entries(SIDES)} onPick={(v) => put({ camp: v })} />}
       <details className="inset"><summary>更多（選填）</summary>
         <div className="stack" style={{ marginTop: '.6rem' }}>
           {seat && <label className="row between"><span className="bold small">我是幾號</span><select className="field" style={{ width: 96 }} value={d.me || ''} onChange={(e) => put({ me: Number(e.target.value) || null })}><option value="">—</option>{Array.from({ length: Math.max(board?.players || 12, d.me || 0) }, (_, i) => <option key={i} value={i + 1}>{i + 1} 號</option>)}</select></label>}
@@ -40,7 +40,7 @@ export default function GameForm({ value: d, onChange, seat = true }) {
           {d.votes > 0 && <Count label="投中狼人幾次" value={d.hits || 0} max={d.votes} onChange={(n) => put({ hits: n })} />}
         </div>
       </details>
-      {open === 'board' && <BoardPicker value={d.board} onPick={(b) => put({ board: b || '' })} onClose={() => setOpen(null)} />}
+      {open === 'board' && <BoardPicker free value={d.board} onPick={(b) => put({ board: b || '' })} onClose={() => setOpen(null)} />}
     </>
   );
 }

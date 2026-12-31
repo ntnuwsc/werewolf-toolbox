@@ -11,7 +11,7 @@ import SheetModal from '../components/SheetModal';
 import { DayVoteModal, ElectionModal } from '../components/VoteModals';
 import { Modal, RoleText, SeatGrid } from '../components/ui';
 import { edit, get, say, set, undo as undoStep, useStore, ask } from '../lib/store';
-import { addNote, aliveOf, extraText, extraToday, reminders, boardOf, campAt, cardsLeft, dropGun, enterNight, finishNight, isAlive, list, missingRoles, moveBadge, newGame, PHASE, revive, saveVote, seatsOf, setRole, start, suggestWinner } from '../lib/game';
+import { addNote, aliveOf, extraText, extraToday, reminders, boardOf, campAt, cardsLeft, dropGun, enterNight, finishNight, inherit, isAlive, learnedOf, list, missingRoles, moveBadge, newGame, PHASE, revive, saveVote, seatsOf, setRole, start, suggestWinner } from '../lib/game';
 import { boardRoles, CAMP, CAMP_ORDER, campOf, canonRole, roleInfo, roleLink, useHandbook } from '../lib/handbook';
 import { buildRecord, buildReport, timeline, WINNER } from '../lib/report';
 import { flush, resend, SYNC } from '../lib/sheet';
@@ -62,14 +62,17 @@ function NightCard({ show }) {
   );
 }
 
+// 出局後要處理的事。charm：殉情；bind：尋香魅影綁定；heir：覺醒孤獨少女；其他是開槍
+const AFTER = { charm: ['記錄殉情', '沒有殉情'], bind: ['記錄跟隨出局', '沒有跟隨出局'], heir: ['確認', '沒有發生'] };
 function GunAlert({ gun, show }) {
-  const charm = gun.kind === 'charm';
+  const [yes, no] = AFTER[gun.kind] || ['記錄開槍', '沒有開槍'];
+  const act = () => (gun.kind === 'heir' ? inherit(gun) : show('out', gun.kind ? { cause: gun.kind === 'bind' ? 'follow' : 'charm', targets: [gun.target] } : { cause: 'shoot', by: gun.seat, shots: gun.shots }));
   return (
     <div className="alert">
       <span className="bold">{gun.seat} 號（{gun.role}）{gun.why}</span>
       <div className="row wrap">
-        {gun.can !== false && <button type="button" className="btn sm primary" onClick={() => show('out', charm ? { cause: 'charm', targets: [gun.target] } : { cause: 'shoot', by: gun.seat, shots: gun.shots })}>{charm ? '記錄殉情' : '記錄開槍'}</button>}
-        <button type="button" className="btn sm" onClick={() => dropGun(gun, gun.can === false || charm ? null : `${gun.seat} 號沒有開槍`)}>{gun.can === false ? '知道了' : charm ? '沒有殉情' : '沒有開槍'}</button>
+        {gun.can !== false && <button type="button" className="btn sm primary" onClick={act}>{yes}</button>}
+        <button type="button" className="btn sm" onClick={() => dropGun(gun, gun.can === false || gun.kind === 'charm' ? null : gun.kind === 'bind' ? `${gun.target} 號沒有跟隨出局` : gun.kind === 'heir' ? null : `${gun.seat} 號沒有開槍`)}>{gun.can === false ? '知道了' : no}</button>
       </div>
     </div>
   );
@@ -211,9 +214,11 @@ export default function RecordPage({ sub }) {
   const active = g.phase === 'night' || g.phase === 'day';
   // 夜間流程沿用輔助程式的格式
   const nightState = {
-    draftRoles: g.roles, playerStatus: Object.fromEntries(seatsOf(g).map((s) => [s, { isAlive: isAlive(g, s) }])), playerDualRoles: {}, used: g.used, totalSeats: g.seats,
+    draftRoles: g.roles, playerStatus: Object.fromEntries(seatsOf(g).map((s) => [s, { isAlive: isAlive(g, s) }])), playerDualRoles: {}, used: { ...g.used, learned: learnedOf(g) ? { 機械狼: learnedOf(g) } : {}, outs: g.out }, totalSeats: g.seats,
     seatCamps: g.camps, roleCamps: {}, isDualRole: false, dayNumber: g.day, boardName: g.board, boardConfig: board ? boardRoles(board) : Object.values(g.roles),
-    enableSheriff: g.sheriff, sheriffElectionDone: g.sheriffDone
+    enableSheriff: g.sheriff, sheriffElectionDone: g.sheriffDone,
+    round: [...String(g.id)].map((c) => c.charCodeAt(0).toString(16)).reverse().join(''), // 尋香魅影隨機抽隊友用，同一局結果固定
+    voteHistory: g.votes.map((v) => ({ ...v, title: `第 ${v.day} 天 ${v.name}` }))
   };
   const events = timeline(g);
   return (

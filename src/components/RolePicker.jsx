@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Search } from 'lucide-react';
 import { CAMP, CAMP_ORDER, campOf, canonRole, useHandbook } from '../lib/handbook';
 import { VAGUE } from '../lib/notes';
+import { plain } from '../lib/shorthand';
 
+// free：可以直接用手冊沒有的名稱（個人戰績用）
 // 選身分：模糊身分、本局版型的角色，或用陣營選單與搜尋找手冊全部角色
-export default function RolePicker({ value, boardRoles, custom, onPick, vague = true }) {
+export default function RolePicker({ value, boardRoles, custom, onPick, vague = true, free = false }) {
   const book = useHandbook();
   const mine = [...new Set(boardRoles)];
   const [query, setQuery] = useState('');
@@ -24,7 +26,8 @@ export default function RolePicker({ value, boardRoles, custom, onPick, vague = 
       {!q && (all || !mine.length) && <div className="row wrap" style={{ gap: '.35rem' }}>{CAMP_ORDER.map((c) => <button key={c} type="button" className={`btn sm grow ${camp === c ? 'on' : ''}`} style={{ padding: '.3rem .2rem' }} onClick={() => setCamp(c)}>{CAMP[c].short}</button>)}</div>}
       <div className="row wrap" style={{ gap: '.35rem', maxHeight: 168, overflowY: 'auto' }}>
         {list.map((r) => { const name = q ? local(r) : r; return Chip(name, CAMP[campOf(name, custom)].color); })}
-        {!list.length && <span className="muted small">找不到「{q}」</span>}
+        {free && plain(q) && !book.roles[plain(q)] && <button type="button" className="chip" onClick={() => onPick(plain(q))}>就記「{plain(q)}」</button>}
+        {!free && !list.length && <span className="muted small">找不到「{q}」</span>}
       </div>
       {!q && mine.length > 0 && <button type="button" className="btn sm" onClick={() => setAll(!all)}>{all ? '只看這個版型的角色' : `看全部 ${every.length} 個角色`}</button>}
     </div>

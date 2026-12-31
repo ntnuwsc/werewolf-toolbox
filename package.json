@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/publish.mjs",
-    "handbook": "node scripts/sync-handbook.mjs"
+    "handbook": "node scripts/sync-handbook.mjs",
+    "compare": "node scripts/compare.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.96.0",

@@ -1,0 +1,10 @@
+{
+  "client/src/components/NightWizardModal.jsx": "cbce8bcfa8b3",
+  "client/src/components/VotePanel.jsx": "f5ff7364dc61",
+  "client/src/components/RolePicker.jsx": "4afcf917e659",
+  "client/src/lib/handbook.js": "afffb513c498",
+  "client/src/lib/handbookParse.js": "febb8adfc0ed",
+  "client/src/lib/notes.js": "77d60e660bf7",
+  "client/src/lib/report.js": "90fcb0f61b6f",
+  "server/index.js": "27a3970222db"
+}
