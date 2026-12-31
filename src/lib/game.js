@@ -39,6 +39,10 @@ function gunCheck(g, seat, role, cause) {
   if (king && !missingRoles(g).length && !aliveOf(g).some((s) => campAt(g, s) === 'wolf')) return { can: false, why: '是場上最後一名狼人，不能開槍' };
   if (cause === 'wolf') return { can: true, why: '被狼人擊殺出局，可以開槍' };
   if (cause === 'exile') return { can: true, why: '被放逐出局，可以開槍' };
+  // 社長確認（2027-01-01）：獵人代替小紅帽出局、被潛行者暗殺可以開槍；被黑蝙蝠反彈不能
+  if (cause === 'bounce' && role === '獵人') return { can: false, why: '被黑蝙蝠反彈出局，不能開槍' };
+  if (cause === 'hood' && role === '獵人') return { can: true, why: '代替小紅帽出局，可以開槍' };
+  if (cause === 'stalk' && role === '獵人') return { can: true, why: '被潛行者暗殺出局，可以開槍' };
   return { can: null, why: '請依出局原因和角色互動判定決定能不能開槍' };
 }
 function knock(g, seats, cause, feared = null) {

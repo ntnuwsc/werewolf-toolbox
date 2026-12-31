@@ -2,6 +2,10 @@
 // 再執行 node scripts/changelog-md.mjs 產生專案文件用的文字
 export const UPDATES = [
   {
+    version: '1.5.1', date: '2027-01-01', title: '獵人的開槍判定',
+    changed: ['獵人代替小紅帽出局、被潛行者暗殺時，直接提示可以開槍（以前由上帝自己決定）']
+  },
+  {
     version: '1.5', date: '2026-12-31', title: '個人戰績、更多夜間技能',
     added: [
       '戰績變成獨立的分頁，不用先寫筆記也能記一局',

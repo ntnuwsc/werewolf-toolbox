@@ -62,8 +62,8 @@ export function resolveNight(night, ctx = {}) {
 
   // 黑蝙蝠：守護或毒到被庇護的人，技能失效並反彈給使用者；兩者同時發生時只反彈守護
   let bounced = false;
-  if (shelter && guard === shelter && guards.length) { bounced = true; guard = null; hit(guards[0], 'other'); notes.push(`${shelter} 號受到黑蝙蝠庇護：守護失效，守衛 ${guards[0]} 號被反彈出局。`); }
-  else if (shelter && poison === shelter && witches.length) { bounced = true; poison = null; hit(witches[0], 'other'); notes.push(`${shelter} 號受到黑蝙蝠庇護：毒藥失效，女巫 ${witches[0]} 號被反彈出局。`); }
+  if (shelter && guard === shelter && guards.length) { bounced = true; guard = null; hit(guards[0], 'bounce'); notes.push(`${shelter} 號受到黑蝙蝠庇護：守護失效，守衛 ${guards[0]} 號被反彈出局。`); }
+  else if (shelter && poison === shelter && witches.length) { bounced = true; poison = null; hit(witches[0], 'bounce'); notes.push(`${shelter} 號受到黑蝙蝠庇護：毒藥失效，女巫 ${witches[0]} 號被反彈出局。`); }
 
   if (kill && foxes.includes(kill)) notes.push(`${kill} 號是咒狐，被狼人擊殺不會出局。`);
   else if (kill) {
@@ -72,7 +72,7 @@ export function resolveNight(night, ctx = {}) {
     if (guarded && night.saved) notes.push(`同守同救：${kill} 號仍會出局。`);
   }
   // 小紅帽被狼人擊殺：由被標記的玩家代替出局
-  if (hood && mark && hits[hood]?.includes('wolf')) { delete hits[hood]; hit(mark, 'other'); notes.push(`小紅帽 ${hood} 號被狼人擊殺，由被標記的 ${mark} 號代替出局。`); }
+  if (hood && mark && hits[hood]?.includes('wolf')) { delete hits[hood]; hit(mark, 'hood'); notes.push(`小紅帽 ${hood} 號被狼人擊殺，由被標記的 ${mark} 號代替出局。`); }
   const extra = to(mech.extra);
   if (extra && extra !== kill) { if (foxes.includes(extra)) notes.push(`${extra} 號是咒狐，被狼人擊殺不會出局。`); else hit(extra, 'wolf'); }
   [poison, toxin, to(mech.poison)].filter(Boolean).forEach((s) => {
@@ -85,7 +85,7 @@ export function resolveNight(night, ctx = {}) {
   });
   if (verdict) { hit(verdict, 'verdict'); notes.push(`純白之女查驗到狼人：${verdict} 號出局。`); }
 
-  strikes.forEach(({ seat, note }) => { hit(seat, 'other'); notes.push(note); });
+  strikes.forEach(({ seat, note, cause = 'other' }) => { hit(seat, cause); notes.push(note); });
 
   // 機械狼的守護、流光庇護、夢遊者、狼外婆的遺志：免疫夜間傷害
   const shell = to(mech.guard);

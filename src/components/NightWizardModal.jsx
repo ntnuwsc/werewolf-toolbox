@@ -119,7 +119,7 @@ export default function NightWizardModal({ state, night, onChange, onClose, onFi
   const seen = [!mute('預言家') && actual(night.check), ...(!mute('覺醒預言家') && night.pair?.length === 2 ? night.pair.map(actual) : []), mechRule?.see === 'camp' && actual(mechPick)];
   if (learnt === '咒狐' && mechSeat && seen.includes(mechSeat)) strikes.push({ seat: mechSeat, note: `機械狼學到咒狐，${mechSeat} 號被預言家查驗，出局。` });
   foxes.filter((s) => seen.includes(s)).forEach((s) => strikes.push({ seat: s, note: `咒狐 ${s} 號被預言家查驗，出局。` }));
-  if (target('潛行者')) strikes.push({ seat: target('潛行者'), note: `潛行者暗殺 ${target('潛行者')} 號。` });
+  if (target('潛行者')) strikes.push({ seat: target('潛行者'), cause: 'stalk', note: `潛行者暗殺 ${target('潛行者')} 號。` });
   if (maid && eaten && eaten === target('流光伯爵') && maid !== actual(dream)) strikes.push({ seat: maid, note: `蝕日侍女吞噬了受流光庇護的 ${eaten} 號，${maid} 號被反噬出局。` });
   const white = state.dayNumber >= 2 ? target('純白之女') : null;
   const { causes, dreamed, notes, twice, bounced, bindDone, guardUsed } = resolveNight({ ...night, kill, guard, saved, poison, dream }, {
@@ -154,7 +154,7 @@ export default function NightWizardModal({ state, night, onChange, onClose, onFi
   const left = Object.entries(cardsLeft); // 沒選版型時是空的，不知道還差幾隻狼
   const packShort = !unfilled.length ? '' : !left.length ? '還有人沒填身分，隊友可能不完整。' : left.some(([x, n]) => n > 0 && campOf(x, roleCamps) === 'wolf') ? '還有狼人沒填身分，先在「狼人」那一步或「身分」填好，這裡才會顯示完整的隊友。' : '';
   // 今晚到目前為止，這個人能不能開槍
-  const gunNow = (s) => (s === fear ? '被恐懼，不能開槍' : causes[s] === 'poison' ? '被毒，不能開槍' : causes[s] === 'dream' && canon(s).includes('獵人') ? '被夢遊出局，不能開槍' : causes[s] === 'follow' ? '跟隨出局，不能開槍' : '可以開槍');
+  const gunNow = (s) => (s === fear ? '被恐懼，不能開槍' : causes[s] === 'poison' ? '被毒，不能開槍' : causes[s] === 'dream' && canon(s).includes('獵人') ? '被夢遊出局，不能開槍' : causes[s] === 'follow' ? '跟隨出局，不能開槍' : causes[s] === 'bounce' && canon(s).includes('獵人') ? '被黑蝙蝠反彈出局，不能開槍' : '可以開槍');
 
   // 吞噬對象換人時，清掉那個技能已經選的目標
   const FIELDS = { 守衛: ['guard'], 女巫: ['poison', 'saved', 'selfSave'], 預言家: ['check'], 通靈師: ['psychic'], 覺醒預言家: ['pair'], 攝夢人: ['dream'] };
@@ -495,7 +495,7 @@ export default function NightWizardModal({ state, night, onChange, onClose, onFi
         <span className="muted small">可以直接點座位修改，例如殉情等其他技能造成的結果。</span>
         <SeatGrid seats={seats} selected={casualties} tone="red" onPick={(s) => set({ manual: { ...manual, [s]: !casualties.includes(s) } })} disabled={deadWhy} sub={(s) => (playerDualRoles[s]?.lives === 2 ? `${roleOf(s)}・2 命` : roleOf(s))} />
       </div>
-      {guns.map((s) => <p key={s} className="inset small bold">{s} 號{roleOf(s)}：{causes[s] === 'poison' ? '被毒出局，不能開槍' : s === fear ? '被恐懼，不能開槍' : causes[s] === 'follow' ? '跟隨出局，不能開槍' : causes[s] === 'dream' && canonRole(draftRoles[s]) === '獵人' ? '被夢遊出局，不能開槍' : '天亮公布死訊後，會提醒你記錄開槍'}</p>)}
+      {guns.map((s) => <p key={s} className="inset small bold">{s} 號{roleOf(s)}：{causes[s] === 'poison' ? '被毒出局，不能開槍' : s === fear ? '被恐懼，不能開槍' : causes[s] === 'follow' ? '跟隨出局，不能開槍' : causes[s] === 'bounce' && canon(s).includes('獵人') ? '被黑蝙蝠反彈出局，不能開槍' : causes[s] === 'dream' && canonRole(draftRoles[s]) === '獵人' ? '被夢遊出局，不能開槍' : '天亮公布死訊後，會提醒你記錄開槍'}</p>)}
       {rules.length > 0 && <details className="inset"><summary>本局角色互動判定（{rules.length}）</summary><ul className="list">{rules.map((r) => <li key={r.text}>{r.text}</li>)}</ul></details>}
     </>
   );
