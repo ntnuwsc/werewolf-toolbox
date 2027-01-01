@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Award, Check, Flag, History, IdCard, MoonStar, Play, Sheet, StickyNote, TimerReset, Trash2, Undo2, UserX, Vote } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Award, BookOpen, Check, Flag, History, IdCard, MoonStar, Play, Sheet, StickyNote, TimerReset, Trash2, Undo2, UserX, Vote } from 'lucide-react';
 import ExtraModal from '../components/ExtraModal';
-import GameBar from '../components/GameBar';
+import GameBar, { BoardPicker, changeBoard } from '../components/GameBar';
 import AmbienceControl from '../components/AmbienceControl';
 import IdentityModal from '../components/IdentityModal';
 import NightWizardModal from '../components/NightWizardModal';
@@ -12,7 +12,7 @@ import SheetModal from '../components/SheetModal';
 import { DayVoteModal, ElectionModal } from '../components/VoteModals';
 import { Modal, RoleText, SeatGrid } from '../components/ui';
 import { edit, get, say, set, undo as undoStep, useStore, ask } from '../lib/store';
-import { addNote, aliveOf, extraText, extraToday, reminders, boardOf, campAt, cardsLeft, dropGun, enterNight, finishNight, inherit, isAlive, learnedOf, list, missingRoles, moveBadge, newGame, PHASE, revive, saveVote, seatsOf, setRole, start, suggestWinner } from '../lib/game';
+import { addNote, aliveOf, extraText, extraToday, reminders, boardOf, campAt, canJudge, cardsLeft, dropGun, enterNight, finishNight, inherit, isAlive, learnedOf, list, missingRoles, moveBadge, newGame, PHASE, revive, saveVote, seatsOf, setRole, start, suggestWinner, thirdAlive, winRules } from '../lib/game';
 import { boardRoles, CAMP, CAMP_ORDER, campOf, canonRole, roleInfo, roleLink, useHandbook } from '../lib/handbook';
 import { buildRecord, buildReport, timeline, WINNER } from '../lib/report';
 import { encodeGame } from '../lib/share';
@@ -29,12 +29,45 @@ function RoleModal({ role, onClose }) {
   );
 }
 
+// 選版型的按鈕：不用先打開上面的設定
+function BoardRow({ hint }) {
+  const g = useStore('game');
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="list-btn" onClick={() => setOpen(true)}><span className="row"><BookOpen size={18} />{g.board || '選擇版型'}</span><small>{g.board ? '更換' : hint}</small></button>
+      {open && <BoardPicker value={g.board} onPick={changeBoard} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+// 分出勝負時提醒。不自動結束，因為可能還要開槍，或有第三方，由上帝確認
+function VerdictAlert({ show }) {
+  const g = useStore('game');
+  const tip = suggestWinner(g);
+  const on = Boolean(tip) && g.calm !== tip.key;
+  const box = useRef(null);
+  useEffect(() => { if (on) box.current?.scrollIntoView({ block: 'center' }); }, [on, tip?.key]);
+  if (!on) {
+    const blank = Object.keys(g.out).filter((s) => !g.roles[s]);
+    return !tip && blank.length > 0 && !canJudge(g) ? <div className="inset row between small"><span>{list(blank)}出局了，還沒填身分，分出勝負時沒辦法提醒。</span><button type="button" className="btn sm" style={{ flex: 'none' }} onClick={() => show('identity')}>填身分</button></div> : null;
+  }
+  return (
+    <div className="alert" role="status" ref={box}>
+      <span className="bold warn">可能已經分出勝負：{tip.reason}{tip.winner ? `，${WINNER[tip.winner]}` : ''}</span>
+      {(tip.notes.length > 0 || winRules(g).length > 0) && <ul className="list small">{[...tip.notes, ...winRules(g)].map((n) => <li key={n}>{n}</li>)}</ul>}
+      <div className="row"><button type="button" className="btn grow" onClick={() => edit((x) => { x.calm = tip.key; })}>還沒，繼續</button><button type="button" className="btn primary grow" onClick={() => show('finish')}><Flag size={16} />確認勝負</button></div>
+    </div>
+  );
+}
+
 function Setup({ show }) {
   const g = useStore('game');
   const filled = g.seats - missingRoles(g).length;
   return (
     <section className="card stack">
       <h2>開始記錄這一局</h2>
+      <BoardRow hint="選了才會照手冊的夜間順序" />
       <div className="row between wrap"><span className="bold">勝負規則</span><span className="row">{[['edge', '屠邊'], ['all_kill', '屠城']].map(([k, l]) => <button key={k} type="button" aria-pressed={g.winRule === k} className={`btn sm ${g.winRule === k ? 'on' : ''}`} onClick={() => edit((x) => { x.winRule = k; })}>{l}</button>)}</span></div>
       <label className="check"><input type="checkbox" checked={g.sheriff} onChange={(e) => edit((x) => { x.sheriff = e.target.checked; })} />有警長競選</label>
       <button type="button" className="list-btn" onClick={() => show('identity')}><span className="row"><IdCard size={18} />身分</span><small>{filled ? `已填 ${filled}/${g.seats}` : '可以先填，也可以第一晚邊叫邊填'}</small></button>
@@ -51,6 +84,7 @@ function NightCard({ show }) {
   return (
     <section className="card stack">
       <h2 className="row"><MoonStar size={19} />第 {g.day} 夜</h2>
+      {!g.board && <BoardRow hint="選了才會照手冊的夜間順序" />}
       <button type="button" className="btn primary big" onClick={() => show('night')}>{Object.keys(g.night).length ? '繼續夜間流程' : '照夜間順序記錄'}</button>
       <button type="button" className="btn" aria-expanded={quick} onClick={() => setQuick(!quick)}>不記夜晚行動，只填誰出局</button>
       {quick && (
@@ -117,9 +151,9 @@ function FinishModal({ onClose, show }) {
   const sheet = useStore('sheet');
   const tip = suggestWinner(g);
   // 有第三方存活，或版型另外寫了獲勝條件時，不先幫上帝選，只列出條件
-  const rules = (boardOf(g)?.notices || []).filter((n) => /獲勝|勝利/.test(n));
-  const others = seatsOf(g).filter((s) => isAlive(g, s) && campAt(g, s) === 'third');
-  const unsure = rules.length > 0 || others.length > 0;
+  const rules = winRules(g);
+  const others = thirdAlive(g);
+  const unsure = rules.length > 0 || others.length > 0 || Boolean(tip && !tip.winner);
   const [winner, setWinner] = useState(unsure ? null : tip?.winner || null);
   const [reason, setReason] = useState(unsure ? '' : tip?.reason || '');
   const [keep, setKeep] = useState(sheet.auto);
@@ -141,7 +175,7 @@ function FinishModal({ onClose, show }) {
       <span className="bold">哪一方獲勝</span>
       <div className="row wrap">{Object.entries(WINNER).filter(([k]) => k !== 'third' || third || unsure || !g.board).map(([k, l]) => <button key={k} type="button" aria-pressed={winner === k} className={`btn grow ${winner === k ? 'on' : ''}`} onClick={() => setWinner(k)}>{l.replace('陣營獲勝', '')}</button>)}</div>
       {tip && !unsure && <p className="muted small">依目前存活推算：{WINNER[tip.winner]}（{tip.reason}）</p>}
-      {unsure && <div className="inset stack small" style={{ gap: '.3rem' }}>{tip && <span>{tip.reason}。</span>}{others.length > 0 && <span className="bold">第三方還存活：{others.map((s) => `${s} 號${g.roles[s]}`).join('、')}</span>}{rules.length > 0 ? <ul className="list">{rules.map((n) => <li key={n}>{n}</li>)}</ul> : <span>請依角色說明判斷誰獲勝。</span>}</div>}
+      {unsure && <div className="inset stack small" style={{ gap: '.3rem' }}>{tip && <span>{tip.reason}。</span>}{tip ? tip.notes.map((n) => <span key={n} className="bold">{n}</span>) : others.length > 0 && <span className="bold">第三方還存活：{others.map((s) => `${s} 號${g.roles[s]}`).join('、')}</span>}{rules.length > 0 ? <ul className="list">{rules.map((n) => <li key={n}>{n}</li>)}</ul> : <span>請依角色說明判斷誰獲勝。</span>}</div>}
       <label className="stack"><span className="bold">原因（選填）</span><input className="field" maxLength={40} placeholder="例如：平民全部出局" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       {odd.map((s) => <div key={s} className="stack"><span className="bold small">{s} 號{g.roles[s]}最後的陣營</span><div className="row wrap" style={{ gap: '.35rem' }}>{CAMP_ORDER.filter((c) => c !== 'god').map((c) => <button key={c} type="button" aria-pressed={campAt(g, s) === c} className={`chip ${campAt(g, s) === c ? 'on' : ''}`} onClick={() => edit((x) => { x.camps[s] = c; })}>{c === 'variable' ? '未定（不算輸贏）' : c === 'villager' ? '好人' : CAMP[c].short}</button>)}</div></div>)}
       {sheet.url ? <label className="check small"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />存進社團試算表（測試的局可以取消）</label> : <p className="muted small">這台裝置還沒連接社團試算表，這局會先存在這台裝置，之後可以補存。</p>}
@@ -236,6 +270,7 @@ export default function RecordPage({ sub }) {
       {sub ? <HistoryView show={show} open={sub} /> : (
         <>
           {g.phase === 'setup' && <Setup show={show} />}
+          {active && <VerdictAlert show={show} />}
           {g.phase === 'night' && <NightCard key={g.day} show={show} />}
           {g.phase === 'day' && <DayCard key={g.day} show={show} />}
           {g.phase === 'over' && <OverCard show={show} />}

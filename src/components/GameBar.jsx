@@ -2,10 +2,10 @@ import { plain } from '../lib/shorthand';
 import { useState } from 'react';
 import { ExternalLink, Minus, Plus, Search, Settings2 } from 'lucide-react';
 import { Modal } from './ui';
-import { useStore, edit, set, ask } from '../lib/store';
-import { aliveOf, boardOf, newGame, pickBoard, PHASE, recording, seatsOf, setSeats } from '../lib/game';
+import { useStore, edit, get, say, set, ask } from '../lib/store';
+import { aliveOf, boardOf, canResize, newGame, pickBoard, PHASE, recording, seatsOf, setSeats } from '../lib/game';
 import { keepNotes } from '../lib/diary';
-import { boardLink, useHandbook } from '../lib/handbook';
+import { boardLink, boardRoles, canonRole, handbook, useHandbook } from '../lib/handbook';
 
 // many：可以一次挑好幾個（版型轉盤用），value 是名稱清單
 // free：可以直接用手冊沒有的名稱（個人戰績用）
@@ -31,6 +31,22 @@ export function BoardPicker({ value, onPick, onClose, many = false, free = false
   );
 }
 
+// 這一局換版型。復盤記錄到一半也可以換：已經填的身分留著，只有今晚的步驟要重新叫
+export async function changeBoard(name) {
+  const g = get().game;
+  if (name === g.board) return;
+  const b = handbook().boards.find((x) => x.name === name);
+  if (b && b.players !== g.seats && !canResize(g)) { say(`「${name}」是 ${b.players} 人版型，這一局是 ${g.seats} 人，不能更換`); return; }
+  if (recording(g)) {
+    const cards = b ? boardRoles(b).map(canonRole) : null;
+    const odd = cards ? seatsOf(g).filter((s) => g.roles[s] && !cards.includes(canonRole(g.roles[s]))) : [];
+    const lost = Object.keys(g.night).length > 0;
+    const text = [lost && '今晚已經記的步驟會清掉，要重新叫。', odd.length > 0 && `${odd.map((s) => `${s} 號${g.roles[s]}`).join('、')}不在這個版型裡，換完請到「身分」修改。`].filter(Boolean);
+    if (text.length && !await ask(`換成${name ? `「${name}」` : '不選版型'}？${text.join('')}`)) return;
+  }
+  pickBoard(name);
+}
+
 // 人數、版型、名字：四個工具共用同一份
 export function GameSettings({ onClose }) {
   const g = useStore('game');
@@ -39,7 +55,8 @@ export function GameSettings({ onClose }) {
   const prefs = useStore('prefs');
   const [picking, setPicking] = useState(false);
   const mode = useStore('mode');
-  const locked = recording(g);
+  const over = g.phase === 'over';
+  const locked = over || !canResize(g);
   const clear = async () => {
     const text = mode === 'judge' ? '開新的一局？這一局的身分和紀錄都會清空。已經結束的對局會留在「過往復盤」。' : '開新的一局？這一局的筆記會收進「戰績」。';
     if (!await ask(text)) return;
@@ -49,11 +66,11 @@ export function GameSettings({ onClose }) {
   return (
     <Modal title="這一局的設定" icon={<Settings2 size={19} />} onClose={onClose}
       footer={<><button type="button" className="btn danger" onClick={clear}>開新的一局</button><button type="button" className="btn primary" onClick={onClose}>完成</button></>}>
-      {locked && <p className="warn small bold">復盤記錄進行中，不能改人數和版型。</p>}
+      {over ? <p className="warn small bold">這一局已經結束。要改版型，請先在復盤記錄按「復原：結束對局」。</p> : locked && <p className="muted small">已經有人出局，人數不能再改，版型還可以換。</p>}
       <div className="row between"><span className="bold">人數</span>
         <span className="row"><button type="button" className="btn sm" aria-label="減一人" disabled={locked || g.seats <= 4} onClick={() => setSeats(g.seats - 1)}><Minus size={16} /></button><b style={{ minWidth: 44, textAlign: 'center' }}>{g.seats}</b><button type="button" className="btn sm" aria-label="加一人" disabled={locked || g.seats >= 20} onClick={() => setSeats(g.seats + 1)}><Plus size={16} /></button></span></div>
       <div className="stack"><span className="bold">版型</span>
-        <button type="button" className="list-btn" disabled={locked} onClick={() => setPicking(true)}>{g.board || '不選版型'}<small>更換</small></button>
+        <button type="button" className="list-btn" disabled={over} onClick={() => setPicking(true)}>{g.board || '不選版型'}<small>更換</small></button>
         {g.board && <a className="small" href={boardLink(g.board)} target="_blank" rel="noreferrer">在手冊看這個版型 <ExternalLink size={12} /></a>}</div>
       <div className="stack"><span className="bold">名字（選填）</span>
         <datalist id="roster">{roster.map((n) => <option key={n} value={n} />)}</datalist>
@@ -61,7 +78,7 @@ export function GameSettings({ onClose }) {
         <div className="grid2">{seatsOf(g).map((s) => <label key={s} className="row"><span className="small bold" style={{ width: 24, textAlign: 'right', flex: 'none' }}>{s}</span><input className="field grow" list="roster" maxLength={16} aria-label={`${s} 號的名字`} value={g.names[s] || ''} onChange={(e) => edit((x) => { x.names[s] = e.target.value; })} /></label>)}</div>
       </div>
       <label className="check small"><input type="checkbox" checked={dim} onChange={(e) => set({ prefs: { ...prefs, dim: e.target.checked } })} />復盤記錄在夜晚自動變暗</label>
-      {picking && <BoardPicker value={g.board} onPick={pickBoard} onClose={() => setPicking(false)} />}
+      {picking && <BoardPicker value={g.board} onPick={changeBoard} onClose={() => setPicking(false)} />}
     </Modal>
   );
 }

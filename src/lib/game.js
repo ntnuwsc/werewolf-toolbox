@@ -81,13 +81,16 @@ export const pickBoard = (name) => edit((g) => {
   g.board = name;
   const b = boardOf(g);
   if (b && b.players !== g.seats) resize(g, b.players);
-});
+  if (recording(g)) g.night = {}; // 夜間步驟跟著版型走，換了就從頭叫
+}, recording(get().game) ? '更換版型' : null);
+// 第一晚還沒有人出局時，換版型可以跟著改人數；之後人數就固定了
+export const canResize = (g) => !recording(g) || (g.phase === 'night' && g.day === 1 && !Object.keys(g.out).length);
 function resize(g, n) {
   g.seats = n;
   ['names', 'roles', 'camps', 'out', 'run'].forEach((k) => Object.keys(g[k]).forEach((s) => { if (Number(s) > n) delete g[k][s]; }));
   g.queue = []; g.at = 0; g.tied = [];
 }
-export const setSeats = (n) => edit((g) => { resize(g, n); const b = boardOf(g); if (b && b.players !== n) g.board = null; });
+export const setSeats = (n) => edit((g) => { resize(g, n); const b = boardOf(g); if (b && b.players !== n) g.board = null; if (recording(g)) g.night = {}; }, recording(get().game) ? '更改人數' : null);
 export const setRole = (seat, role) => edit((g) => { if (role) g.roles[seat] = role; else delete g.roles[seat]; delete g.camps[seat]; });
 
 // 版型裡還沒分配出去的身分：{ 角色: 剩幾張 }。角色被重複分配時不會變成負數
@@ -229,12 +232,45 @@ export const enterNight = () => edit((g) => {
 }, '入夜');
 
 /* ---------- 結果 ---------- */
+// 占哪一邊的坑。混血兒、祈求者、超級黑市商人換了陣營，手冊寫明占的坑不變；其他人換陣營後照新的陣營算
+const KEEP = ['混血兒', '祈求者', '超級黑市商人'];
+const pit = (g, s) => (KEEP.includes(canonRole(g.roles[s])) ? slotCamp(g.roles[s]) : g.camps[s] || (campAt(g, s) === 'wolf' ? 'wolf' : slotCamp(g.roles[s])));
+// 有人還沒填身分時，只要出局的人都填了、版型的牌也對得上，就知道場上剩下哪些牌。對不上就回傳 null
+function hidden(g) {
+  const missing = missingRoles(g);
+  if (!missing.length) return [];
+  const left = Object.entries(cardsLeft(g)).flatMap(([r, n]) => Array(n).fill(r));
+  return left.length === missing.length && missing.every((s) => isAlive(g, s)) ? left : null;
+}
+export const canJudge = (g) => hidden(g) !== null;
+// 版型另外寫的獲勝條件、還存活的第三方：有的話不能只看屠邊
+export const winRules = (g) => (boardOf(g)?.notices || []).filter((n) => /獲勝|勝利/.test(n));
+export const thirdAlive = (g) => aliveOf(g).filter((s) => campAt(g, s) === 'third');
+// 依存活的人推算是不是分出勝負。只提醒，由上帝確認後才結束
 export function suggestWinner(g) {
-  if (missingRoles(g).length) return null;
-  const count = (all, camp) => seatsOf(g).filter((s) => (all || (isAlive(g, s) && !g.revealed[s])) && (g.camps[s] || (campAt(g, s) === 'wolf' ? 'wolf' : slotCamp(g.roles[s]))) === camp).length;
-  if (count(true, 'wolf') && !count(false, 'wolf')) return { winner: 'good', reason: '狼人全部出局' };
+  const extra = hidden(g);
+  if (!extra) return null;
+  const count = (all, camp) => seatsOf(g).filter((s) => g.roles[s] && (all || (isAlive(g, s) && !g.revealed[s])) && pit(g, s) === camp).length + extra.filter((r) => slotCamp(r) === camp).length;
+  const wolfish = (s) => g.roles[s] && campAt(g, s) === 'wolf';
+  const mixed = (s) => canonRole(g.roles[s]) === '混血兒';
+  const anyWolf = seatsOf(g).some(wolfish) || extra.some((r) => campOf(r) === 'wolf');
+  const good = anyWolf && !aliveOf(g).some((s) => wolfish(s) && !mixed(s)) && !extra.some((r) => campOf(r) === 'wolf');
   const god = count(true, 'god') > 0 && !count(false, 'god');
   const folk = count(true, 'villager') > 0 && !count(false, 'villager');
-  if (g.winRule === 'all_kill') return god && folk ? { winner: 'wolves', reason: '屠城' } : null;
-  return god ? { winner: 'wolves', reason: '神職全部出局' } : folk ? { winner: 'wolves', reason: '平民全部出局' } : null;
+  const wolves = g.winRule === 'all_kill' ? (!count(false, 'god') && !count(false, 'villager') ? '好人全部出局' : '') : god ? '神職全部出局' : folk ? '平民全部出局' : '';
+  if (!good && !wolves) return null;
+  const third = thirdAlive(g);
+  const open = aliveOf(g).filter((s) => campAt(g, s) === 'variable');
+  const lastBlade = good && seatsOf(g).find((s) => canonRole(g.roles[s]) === '血月使徒' && g.out[s]?.cause === 'exile' && g.out[s].day === g.day && g.phase === 'day');
+  const halfWolf = good && aliveOf(g).find((s) => wolfish(s) && mixed(s));
+  const notes = [
+    good && wolves && '兩邊同時達成條件，請依「狼刀在先」等規則判斷。',
+    g.guns.some((x) => x.can !== false) && '還有開槍或殉情等事項沒處理，請先處理再判斷。',
+    lastBlade && `${lastBlade} 號血月使徒是最後一狼被放逐，還能再擊殺一晚。`,
+    halfWolf && `${halfWolf} 號混血兒的榜樣是狼人，請確認是不是分出勝負。`,
+    third.length > 0 && `第三方還存活：${third.map((s) => `${s} 號${g.roles[s]}`).join('、')}。`,
+    open.length > 0 && `${open.map((s) => `${s} 號${g.roles[s]}`).join('、')}還在場，陣營可能改變。`
+  ].filter(Boolean);
+  const unsure = Boolean((good && wolves) || lastBlade || halfWolf || third.length || winRules(g).length);
+  return { winner: unsure ? null : good ? 'good' : 'wolves', reason: [good && '狼人全部出局', wolves].filter(Boolean).join('；'), notes, key: aliveOf(g).join() + Object.keys(g.revealed).join('!') };
 }
