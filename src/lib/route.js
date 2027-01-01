@@ -10,10 +10,11 @@ const parse = () => {
   return { tab: TABS.includes(tab) ? tab : 'timer', sub: decodeURIComponent(sub), query };
 };
 let now = parse();
-const subscribe = (fn) => {
-  const on = () => { now = parse(); window.scrollTo(0, 0); fn(); };
-  window.addEventListener('hashchange', on);
-  return () => window.removeEventListener('hashchange', on);
-};
+const fns = new Set();
+window.addEventListener('hashchange', () => { now = parse(); window.scrollTo(0, 0); fns.forEach((fn) => fn()); });
+const subscribe = (fn) => { fns.add(fn); return () => fns.delete(fn); };
 export const useRoute = () => useSyncExternalStore(subscribe, () => now);
-export const go = (tab, sub = '', query = '') => { window.location.hash = `${tab}${sub ? `/${encodeURIComponent(sub)}` : ''}${query ? `?${query}` : ''}`; };
+const path = (tab, sub, query) => `${tab}${sub ? `/${encodeURIComponent(sub)}` : ''}${query ? `?${query}` : ''}`;
+export const go = (tab, sub = '', query = '') => { window.location.hash = path(tab, sub, query); };
+// 一邊打字一邊搜尋時用：網址跟著變，但不會多出很多「上一頁」，畫面也不會跳到最上面
+export const swap = (tab, sub = '', query = '') => { window.history.replaceState(null, '', `#${path(tab, sub, query)}`); now = parse(); fns.forEach((fn) => fn()); };

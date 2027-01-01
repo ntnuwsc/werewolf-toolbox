@@ -124,3 +124,9 @@ input[type="date"].field { min-width: 0; width: 100%; -webkit-appearance: none; 
 .backup > span { min-width: 0; align-items: flex-start; }
 .backup svg { flex: none; margin-top: .15rem; }
 .backup .btn { flex: none; }
+/* 掃碼記戰績、戰績圖、搜尋 */
+.qr { display: block; width: min(100%, 380px); margin: 0 auto; border-radius: 10px; }
+.picture { display: block; width: 100%; border-radius: 10px; border: 1px solid var(--border-color); }
+.find { position: relative; }
+.find svg { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.find .field { width: 100%; padding-left: 2.3rem; }

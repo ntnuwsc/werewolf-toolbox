@@ -7,6 +7,7 @@ import IdentityModal from '../components/IdentityModal';
 import NightWizardModal from '../components/NightWizardModal';
 import OutModal from '../components/OutModal';
 import ReportView from '../components/ReportView';
+import ShareGame from '../components/ShareGame';
 import SheetModal from '../components/SheetModal';
 import { DayVoteModal, ElectionModal } from '../components/VoteModals';
 import { Modal, RoleText, SeatGrid } from '../components/ui';
@@ -14,6 +15,7 @@ import { edit, get, say, set, undo as undoStep, useStore, ask } from '../lib/sto
 import { addNote, aliveOf, extraText, extraToday, reminders, boardOf, campAt, cardsLeft, dropGun, enterNight, finishNight, inherit, isAlive, learnedOf, list, missingRoles, moveBadge, newGame, PHASE, revive, saveVote, seatsOf, setRole, start, suggestWinner } from '../lib/game';
 import { boardRoles, CAMP, CAMP_ORDER, campOf, canonRole, roleInfo, roleLink, useHandbook } from '../lib/handbook';
 import { buildRecord, buildReport, timeline, WINNER } from '../lib/report';
+import { encodeGame } from '../lib/share';
 import { flush, resend, SYNC } from '../lib/sheet';
 import { pauseTimer } from '../lib/timer';
 import { go } from '../lib/route';
@@ -128,7 +130,7 @@ function FinishModal({ onClose, show }) {
     pauseTimer();
     edit((x) => { x.result = { winner, reason: reason.trim(), at: Date.now() }; x.phase = 'over'; x.guns = []; }, '結束對局');
     const done = get().game;
-    const item = { id: done.id, at: done.startedAt, board: done.board || '自訂配置', winner, blocks: buildReport(done), record: buildRecord(done), sync: keep && sheet.url ? 'wait' : 'off' };
+    const item = { id: done.id, at: done.startedAt, board: done.board || '自訂配置', winner, share: encodeGame(done), blocks: buildReport(done), record: buildRecord(done), sync: keep && sheet.url ? 'wait' : 'off' };
     set({ history: [item, ...get().history.filter((h) => h.id !== done.id)].slice(0, 50), sheet: { ...get().sheet, voids: get().sheet.voids.filter((x) => x !== done.id) } });
     flush();
     onClose();
@@ -165,6 +167,7 @@ function OverCard({ show }) {
     <section className="card stack">
       <h2>{WINNER[g.result.winner]}</h2>
       <SyncLine item={item} show={show} />
+      <ShareGame code={encodeGame(g)} />
       <ReportView blocks={buildReport(g)} name={`復盤_${g.board || '自訂配置'}`} />
       <button type="button" className="btn big" onClick={async () => { if (await ask('開新的一局？這局已經留在「過往復盤」。')) newGame(); }}>開新的一局</button>
     </section>
@@ -178,6 +181,7 @@ function HistoryView({ show, open }) {
     <section className="card stack">
       <div className="row between"><h2>{item.board}</h2><button type="button" className="btn sm" onClick={() => go('record', 'history')}>回到清單</button></div>
       <SyncLine item={item} show={show} />
+      <ShareGame code={item.share} />
       <ReportView blocks={item.blocks} name={`復盤_${item.board}`} />
       <button type="button" className="btn sm danger" onClick={async () => { if (await ask('從這台裝置刪除這份復盤？試算表的資料不受影響。')) { set({ history: history.filter((h) => h !== item) }); go('record', 'history'); } }}><Trash2 size={15} />從這台裝置刪除</button>
     </section>

@@ -3,18 +3,21 @@
 const LIMIT = 8000;
 const bit = (v) => (v === true ? 1 : v === false ? 0 : '');
 const yes = (v) => (v === '1' ? true : v === '0' ? false : null);
+// 文字和網址能用的代碼互換
+export const pack64 = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const open64 = (code) => new TextDecoder().decode(Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
 const safe = (v) => String(v ?? '').replace(/[\t\n]/g, ' ');
 
 // line｜other｜''（一般瀏覽器）
 export const inApp = () => { const ua = navigator.userAgent; return /\bLine\//i.test(ua) ? 'line' : /FBAN|FBAV|Instagram|; wv\)/i.test(ua) ? 'other' : ''; };
 export function encode(list) {
   const text = list.map((d) => [d.date, d.board, d.role, bit(d.win), d.camp, d.me, bit(d.first), bit(d.sheriff), d.votes, d.hits, d.note].map(safe).join('\t').trimEnd()).join('\n');
-  const code = btoa(String.fromCharCode(...new TextEncoder().encode(text))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const code = pack64(text);
   return code.length > LIMIT ? null : code;
 }
 export function decode(code) {
   try {
-    const text = new TextDecoder().decode(Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+    const text = open64(code);
     return text.split('\n').map((l) => l.split('\t')).filter(([date]) => /^\d{4}-\d\d-\d\d$/.test(date)).slice(0, 500)
       .map(([date, board = '', role = '', win, camp, me, first, sheriff, votes, hits, note = '']) => ({ date, board, role, win: yes(win), camp: ['good', 'wolf', 'third'].includes(camp) ? camp : null, me: Number(me) || null, first: yes(first), sheriff: yes(sheriff), votes: Number(votes) || null, hits: hits ? Number(hits) || 0 : null, note: note.slice(0, 100) }));
   } catch { return []; }

@@ -10,7 +10,7 @@ if (!existsSync(`${other}/client/src`)) { console.error(`找不到輔助程式�
 const read = (p) => (existsSync(p) ? readFileSync(p, 'utf8').replace(/\r\n/g, '\n').trim() : null);
 
 // 一定要相同的檔案：規則、計票、口白、試算表、手冊備份
-const same = ['lib/night.js', 'lib/votes.js', 'lib/script.js', 'lib/format.js', 'lib/storage.js', 'components/ui.jsx', 'components/LogList.jsx', 'data/handbook.json'];
+const same = ['lib/night.js', 'lib/votes.js', 'lib/script.js', 'lib/format.js', 'components/ui.jsx', 'components/LogList.jsx', 'data/handbook.json'];
 let bad = 0;
 const check = (label, a, b) => { const ok = a !== null && a === b; if (!ok) bad += 1; console.log(`${ok ? '相同　' : '不同　'} ${label}${a === null ? '（工具箱沒有）' : b === null ? '（輔助程式沒有）' : ''}`); };
 same.forEach((f) => check(f, read(`${here}/src/${f}`), read(`${other}/client/src/${f}`)));
@@ -21,7 +21,7 @@ const { createHash } = await import('node:crypto');
 const sum = (t) => createHash('sha256').update(t).digest('hex').slice(0, 12);
 const seen = JSON.parse(read(`${here}/scripts/compare.json`) || '{}');
 // 畫面會不同、要人看過才算對齊的檔案。看完並搬過來後，加 --done 記下來
-const watch = ['client/src/components/NightWizardModal.jsx', 'client/src/components/VotePanel.jsx', 'client/src/components/RolePicker.jsx', 'client/src/lib/handbook.js', 'client/src/lib/handbookParse.js', 'client/src/lib/notes.js', 'client/src/lib/report.js', 'server/index.js'];
+const watch = ['client/src/components/NightWizardModal.jsx', 'client/src/components/VotePanel.jsx', 'client/src/components/RolePicker.jsx', 'client/src/lib/handbook.js', 'client/src/lib/handbookParse.js', 'client/src/lib/notes.js', 'client/src/lib/report.js', 'client/src/lib/storage.js', 'server/index.js'];
 const now = Object.fromEntries(watch.map((f) => [f, sum(read(`${other}/${f}`) || '')]));
 if (process.argv.includes('--done')) { const { writeFileSync } = await import('node:fs'); writeFileSync(`${here}/scripts/compare.json`, `${JSON.stringify(now, null, 2)}\n`); console.log('已記下輔助程式目前的版本'); }
 else watch.forEach((f) => { const ok = seen[f] === now[f]; if (!ok) bad += 1; console.log(`${ok ? '沒更新' : '有更新'} ${f}`); });

@@ -35,7 +35,8 @@ function gunCheck(g, seat, role, cause) {
   if (cause === 'poison') return { can: false, why: '被毒出局，不能開槍' };
   if (cause === 'fear') return { can: false, why: '當晚被夢魘恐懼，失去技能，不能開槍' };
   if (cause === 'follow') return { can: false, why: '跟隨出局，不能開槍' };
-  if (cause === 'charm') return { can: null, why: '殉情出局，請依角色互動判定決定' };
+  // 手冊：殉情的獵人或狼王無法開槍（沒有寫到覺醒狼王）
+  if (cause === 'charm') return role === '覺醒狼王' ? { can: null, why: '殉情出局，請依角色互動判定決定' } : { can: false, why: '殉情出局，不能開槍' };
   if (king && !missingRoles(g).length && !aliveOf(g).some((s) => campAt(g, s) === 'wolf')) return { can: false, why: '是場上最後一名狼人，不能開槍' };
   if (cause === 'wolf') return { can: true, why: '被狼人擊殺出局，可以開槍' };
   if (cause === 'exile') return { can: true, why: '被放逐出局，可以開槍' };
@@ -150,7 +151,7 @@ export const finishElection = (how, seat, record) => edit((g) => {
   const quit = up.filter((s) => g.run[s] === 'quit');
   if (up.length && !g.election.pk) note(g, `上警：${list(up)}${quit.length ? `；退水：${list(quit)}` : ''}`);
   if (record?.records.length) addVote(g, record);
-  if (how === 'elected') { g.sheriffSeat = seat; note(g, `${seat} 號當選警長`); }
+  if (how === 'elected') { g.sheriffSeat = seat; g.chiefs = [...(g.chiefs || []), seat]; note(g, `${seat} 號當選警長`); }
   if (how === 'none') { g.badgeLost = true; note(g, '沒有警長，警徽流失'); }
   if (how === 'later') note(g, '警長競選中斷，延到隔天');
   g.sheriffDone = how !== 'later';
@@ -206,7 +207,7 @@ export const inherit = (gun) => edit((g) => {
 export const revive = (seat) => edit((g) => { delete g.out[seat]; g.guns = g.guns.filter((x) => x.seat !== seat); note(g, `${seat} 號恢復存活`); }, '恢復存活');
 export const moveBadge = (seat) => edit((g) => {
   note(g, seat ? `${g.sheriffSeat} 號把警徽移交給 ${seat} 號` : `${g.sheriffSeat} 號撕毀警徽`);
-  g.sheriffSeat = seat; if (!seat) g.badgeLost = true;
+  g.sheriffSeat = seat; if (seat) g.chiefs = [...(g.chiefs || []), seat]; else g.badgeLost = true;
 }, '警徽');
 // 加時：計時器自動記，或上帝手動記
 export const addExtra = (seat) => edit((g) => { g.extra = [...(g.extra || []), { day: g.day, seat }]; });

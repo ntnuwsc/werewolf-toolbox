@@ -20,7 +20,7 @@ export function timeline(g, withNight = true) {
 }
 
 // 每個人的放逐票：投了幾輪、其中幾輪投給狼人
-function voteStats(g) {
+export function voteStats(g) {
   const votes = {};
   g.votes.filter((v) => v.type === 'exile').forEach((v) => v.records.forEach((x) => x.voters.forEach(({ seat }) => {
     votes[seat] ||= { total: 0, wolf: 0 };

@@ -15,11 +15,11 @@ export function blankGame(patch = {}) {
     day: 0, seq: 0, startedAt: null,
     roles: {}, camps: {}, out: {}, revealed: {}, // out[座位] = { day, phase, cause }
     run: {}, // 上警：up｜quit。筆記、轉盤、警長競選共用
-    sheriffSeat: null, sheriffDone: false, badgeLost: false, pending: null,
+    sheriffSeat: null, chiefs: [], sheriffDone: false, badgeLost: false, pending: null,
     night: {}, vote: {}, election: {}, tied: [], guns: [], dayClosed: false,
     used: { antidote: false, poison: false, lastGuarded: null, lastDreamed: null, swapped: {}, last: {}, once: {}, idols: {}, learned: {}, charmed: null, cursed: null, silenced: null },
     log: [], votes: [], result: null,
-    queue: [], at: 0, speech: {}, extra: [], // extra：加時紀錄 [{ day, seat }]
+    queue: [], at: 0, speech: {}, extra: [], // chiefs：當過警長的號碼。 extra：加時紀錄 [{ day, seat }]
     ...patch
   };
 }

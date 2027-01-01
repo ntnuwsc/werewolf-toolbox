@@ -6,5 +6,6 @@
   "client/src/lib/handbookParse.js": "febb8adfc0ed",
   "client/src/lib/notes.js": "77d60e660bf7",
   "client/src/lib/report.js": "90fcb0f61b6f",
-  "server/index.js": "95ca252d378e"
+  "client/src/lib/storage.js": "d4092b61aa7e",
+  "server/index.js": "076727da27f2"
 }

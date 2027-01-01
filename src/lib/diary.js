@@ -40,12 +40,13 @@ export function draftFromNotes(g, data) {
   return { date: isoDay(), board: g.board || '', role: (data.me && data.seats[data.me]?.role) || '', camp: null, win: null, me: data.me || null, first: null, sheriff: null, votes: cast.length || null, hits: cast.length ? cast.filter((t) => pit.includes(t)).length : null, note: '' };
 }
 // 把這一局的筆記收起來。沒有筆記也沒有勝敗時不留
-export function keepNotes(draft = null) {
+// id：掃碼記的局用上帝那一局的編號，才認得出重複
+export function keepNotes(draft = null, id = null) {
   const { game: g, diary, mode } = get();
   const data = readNotes(g.id);
   if (mode !== 'player' || (!hasNotes(data) && !draft)) return false;
-  const item = { ...tidyCamp(draft || draftFromNotes(g, data)), id: g.id, at: Date.now(), mod: Date.now(), text: hasNotes(data) ? notesText(data, g, seatsOf(g)) : '' };
-  store([item, ...diary.filter((d) => d.id !== g.id)]);
+  const item = { ...tidyCamp(draft || draftFromNotes(g, data)), id: id || g.id, at: Date.now(), mod: Date.now(), text: hasNotes(data) ? notesText(data, g, seatsOf(g)) : '' };
+  store([item, ...diary.filter((d) => d.id !== item.id)]);
   return true;
 }
 
@@ -80,11 +81,22 @@ const group = (list, key) => {
 const roleKey = (d) => (d.role ? canonRole(d.role) : '');
 export const boardKey = (d) => (d.board ? handbook().boards.find((b) => b.name === d.board || b.aliases.includes(d.board))?.name || d.board : '');
 
-// 篩選條件寫在網址：s 陣營（none 是不知道陣營的）、r 身分、b 版型、t 期間
+// 篩選條件寫在網址：s 陣營（none 是不知道陣營的）、r 身分、b 版型、t 期間（也可以是某個月，例如 2026-12）、k 搜尋
 export const RANGES = { 30: '近 30 天', 90: '近 90 天', y: '今年' };
+export const isMonth = (t) => /^\d{4}-\d\d$/.test(t || '');
+export const monthName = (t) => { const [y, m] = t.split('-').map(Number); return `${y} 年 ${m} 月`; };
+// 搜尋：空格隔開的每個詞都要符合。日期、版型（可以打簡稱）、身分、陣營、勝敗、備註、筆記都找得到
+const inOrder = (word, name) => { let i = 0; for (const ch of name) if (ch === word[i]) i += 1; return word.length > 1 && i >= word.length; };
+function found(d, words) {
+  if (!words.length) return true;
+  const [y, m, day] = dateOf(d).split('-').map(Number);
+  const all = [lineOf(d, true), boardKey(d), roleKey(d), SIDES[side(d)], d.note, d.text].join(' ').toLowerCase();
+  return words.every((w) => (/^(\d{4}\/)?\d{1,2}\/\d{1,2}$/.test(w) ? [`${m}/${day}`, `${y}/${m}/${day}`].includes(w.replace(/(^|\/)0/g, '$1')) : all.includes(w) || get().short[w] === d.board || inOrder(w, boardKey(d))));
+}
 export function filterDiary(diary, q) {
+  const words = (q.k || '').toLowerCase().split(/\s+/).filter(Boolean);
   const from = q.t === 'y' ? `${new Date().getFullYear()}-01-01` : RANGES[q.t] ? isoDay(new Date(Date.now() - Number(q.t) * 864e5)) : '';
-  return diary.filter((d) => dateOf(d) >= from && (!q.s || (q.s === 'none' ? !side(d) && typeof d.win === 'boolean' : side(d) === q.s)) && (!q.r || roleKey(d) === q.r) && (!q.b || boardKey(d) === q.b));
+  return diary.filter((d) => dateOf(d) >= from && (!isMonth(q.t) || dateOf(d).startsWith(q.t)) && found(d, words) && (!q.s || (q.s === 'none' ? !side(d) && typeof d.win === 'boolean' : side(d) === q.s)) && (!q.r || roleKey(d) === q.r) && (!q.b || boardKey(d) === q.b));
 }
 export function diaryStats(list) {
   const done = list.filter((d) => typeof d.win === 'boolean').sort(order); // 新的在前
@@ -98,7 +110,7 @@ export function diaryStats(list) {
     all: rate(done), sides: Object.keys(SIDES).map((k) => ({ key: k, name: SIDES[k], ...rate(done.filter((d) => side(d) === k)) })).filter((x) => x.total),
     lost: done.filter((d) => !side(d)).length,
     recent: done.slice(0, 10), streak: done.length ? { n: streak, win: done[0].win } : null, best,
-    roles: group(done, roleKey), boards: group(done, boardKey),
+    roles: group(done, roleKey), boards: group(done, boardKey), months: group(done, (d) => dateOf(d).slice(0, 7)).sort((a, b) => b.name.localeCompare(a.name)),
     first: { total: known.length, win: known.filter((d) => d.first).length },
     sheriff: rate(done.filter((d) => d.sheriff)),
     votes: { total: voted.reduce((s, d) => s + d.votes, 0), win: voted.reduce((s, d) => s + (d.hits || 0), 0) }
