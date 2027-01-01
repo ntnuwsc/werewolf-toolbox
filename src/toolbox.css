@@ -120,3 +120,6 @@ input[type="date"].field { min-width: 0; width: 100%; -webkit-appearance: none; 
 .sides .stat { min-width: 0; }
 .list-btn.game { flex-wrap: wrap; }
 .memo { flex-basis: 100%; font-size: .85rem; font-weight: 400; color: var(--text-muted); overflow-wrap: anywhere; }
+.backup > span { min-width: 0; align-items: flex-start; }
+.backup svg { flex: none; margin-top: .15rem; }
+.backup .btn { flex: none; }

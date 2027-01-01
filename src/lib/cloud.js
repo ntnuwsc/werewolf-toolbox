@@ -24,11 +24,17 @@ const ERRORS = {
   'auth/user-disabled': '這個帳號已停用。',
   'permission-denied': '雲端不讓這個帳號存取。可能是安全規則還沒更新，請告訴社長。',
   'resource-exhausted': '今天的雲端用量滿了，明天會自動再備份。',
+  'auth/popup-closed-by-user': '登入沒有完成，視窗就關掉了，所以還沒備份。請再按一次登入。',
+  'auth/cancelled-popup-request': '登入沒有完成，所以還沒備份。請再按一次登入。',
+  'auth/user-cancelled': '登入沒有完成，所以還沒備份。請再按一次登入。',
+  'slow': '雲端太久沒有回應，還沒備份完成。稍後會自動再試。',
   'sdk': '載入不了登入功能。請確認網路，重新整理後再試。',
   'broken': '雲端的資料讀不出來，先不覆蓋它。請告訴社長。'
 };
-const QUIET = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'];
-const explain = (e) => (QUIET.includes(e?.code) ? '' : ERRORS[e?.code] || (navigator.onLine === false ? '現在沒有網路，連上後會自動備份。' : '連不上雲端，稍後會自動再試。'));
+// 認不得的錯誤把代碼一起顯示，回報時才查得到
+const explain = (e) => ERRORS[e?.code] || (navigator.onLine === false ? '現在沒有網路，連上後會自動備份。' : `連不上雲端，稍後會自動再試。（${e?.code || e?.name || '不明'}）`);
+// 雲端太久沒回應就當作失敗，不要一直停在「備份中」
+const soon = (job, ms = 20000) => { let t; return Promise.race([job, new Promise((ok, no) => { t = setTimeout(() => no(Object.assign(new Error('slow'), { code: 'slow' })), ms); })]).finally(() => clearTimeout(t)); };
 
 /* ---------- 連線 ---------- */
 let sdk = null;
@@ -90,7 +96,7 @@ export function sync() {
   tell({ busy: true });
   running = (async () => {
     let turns = 0;
-    do { again = false; turns += 1; try { await work(); } catch (e) { tell({ error: explain(e) }); break; } } while (again && get().cloud.on && turns < 5);
+    do { again = false; turns += 1; try { await soon(work()); } catch (e) { tell({ error: explain(e) }); break; } } while (again && get().cloud.on && turns < 5);
   })().finally(() => { running = null; tell({ busy: false }); });
   return running;
 }
@@ -115,7 +121,8 @@ export async function begin(user, fresh = false) {
   else if (get().cloud.uid && get().cloud.uid !== user.uid) set({ gone: {} }); // 別人的刪除紀錄不帶過來
   set({ cloud: { ...OFF, on: true, uid: user.uid, mail: user.email || '' } });
   await sync();
-  if (live.error && !get().cloud.at) set({ cloud: { ...get().cloud, on: false } });
+  // 第一次就失敗：不算已登入，要使用者再按一次
+  if (live.error && !get().cloud.at) { set({ cloud: { ...get().cloud, on: false } }); tell({ error: live.error.replace('稍後會自動再試', '請稍後再按一次登入') }); }
   return get().cloud.on;
 }
 const leave = async () => { try { const s = await loadSdk(); await s.auth.signOut(s.user); } catch { /* 沒網路時，這支手機先停用備份 */ } };

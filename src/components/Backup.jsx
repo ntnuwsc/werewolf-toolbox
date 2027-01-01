@@ -30,7 +30,7 @@ function SignedOut({ onClose }) {
   const app = inApp();
   const out = outside(diary);
   useEffect(() => { loadSdk().catch(() => setBad(true)); }, []);
-  const go = async (u, fresh) => { if (await begin(u, fresh)) { say('已開始備份'); onClose(); } else setUser(null); };
+  const go = async (u, fresh) => { if (await begin(u, fresh)) { say('登入成功，已自動備份'); onClose(); } else setUser(null); };
   const login = async () => { const u = await signIn(); if (!u) return; if (otherOwner(u)) setUser(u); else await go(u, false); };
   if (user) return (
     <>
@@ -75,7 +75,7 @@ function SignedIn({ onClose }) {
   };
   return (
     <>
-      <div className="inset stack"><span className="bold">{cloud.mail || '已登入'}</span><span className="small muted">{live.busy ? '備份中…' : cloud.at ? `上次備份：${clock(cloud.at)}` : '還沒備份'}</span></div>
+      <div className="inset stack"><span className="bold">{cloud.mail || '已登入'}</span><span className="small muted">{live.busy ? '備份中…' : cloud.at ? `已自動備份，上次是 ${clock(cloud.at)}` : '還沒備份成功'}</span></div>
       {live.error && <p className="danger small bold" role="alert">{live.error}</p>}
       <button type="button" className="btn primary" disabled={live.busy} onClick={async () => { await sync(); if (!pending()) say('已備份'); }}>現在備份</button>
       <p className="muted small">平常會自動備份，不用按。</p>
@@ -88,17 +88,22 @@ function SignedIn({ onClose }) {
   );
 }
 
-// 戰績頁的備份狀況
-export default function BackupCard() {
+// 戰績頁最上面的備份狀況：一定要看得出來有沒有備份成功
+export default function BackupLine() {
   const live = useCloud();
   const cloud = useStore('cloud');
+  const diary = useStore('diary');
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const good = cloud.on && cloud.at && !live.error;
+  const text = live.error || (!cloud.on ? '還沒備份，只存在這支手機' : !cloud.at ? '備份中…' : `已自動備份 ${diary.length} 局・${clock(cloud.at)}`);
   return (
-    <section className="card stack">
-      <div className="row between"><h2 className="row">{cloud.on ? <Cloud size={18} /> : <CloudOff size={18} />}{cloud.on ? '雲端備份' : '還沒備份'}</h2><button type="button" className="btn sm" onClick={() => setOpen(true)}>{cloud.on ? '備份設定' : '用 Google 登入備份'}</button></div>
-      {live.error ? <p className="warn small bold">{live.error}</p> : <p className="muted small">{cloud.on ? (live.busy && !cloud.at ? '備份中…' : cloud.at ? `已自動備份，上次是 ${clock(cloud.at)}。只有你看得到。` : '備份中…') : '戰績只存在這支手機，換手機或清除瀏覽資料就會不見。登入後會自動備份，也可以不登入。'}</p>}
+    <>
+      <div className="row between backup" role="status">
+        <span className={`row small ${good ? 'ok bold' : live.error ? 'warn bold' : 'muted'}`}>{cloud.on ? <Cloud size={16} /> : <CloudOff size={16} />}<span>{text}</span></span>
+        <button type="button" className="btn sm" onClick={() => setOpen(true)}>{cloud.on ? '備份設定' : '用 Google 登入備份'}</button>
+      </div>
       {open && <Modal title="戰績備份" icon={<Cloud size={20} />} onClose={close}>{cloud.on ? <SignedIn onClose={close} /> : <SignedOut onClose={close} />}</Modal>}
-    </section>
+    </>
   );
 }

@@ -2,6 +2,11 @@
 // 再執行 node scripts/changelog-md.mjs 產生專案文件用的文字
 export const UPDATES = [
   {
+    version: '1.6.1', date: '2027-01-01', title: '備份狀況看得更清楚',
+    changed: ['有沒有備份成功，直接顯示在戰績頁最上面'],
+    fixed: ['登入中途關掉視窗時沒有說明', '雲端沒有回應時一直停在「備份中」']
+  },
+  {
     version: '1.6', date: '2027-01-01', title: '戰績備份、備註、更準的簡稱',
     added: [
       '戰績可以用 Google 登入備份，換手機再登入就會回來，兩支手機的紀錄會合在一起。不登入也能照常使用',

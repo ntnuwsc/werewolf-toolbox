@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ClipboardList, Copy, Plus, X } from 'lucide-react';
 import QuickAdd from '../components/QuickAdd';
-import BackupCard from '../components/Backup';
+import BackupLine from '../components/Backup';
 import { BACKUP } from '../lib/env';
 import { DiaryItem } from '../components/Diary';
 import { ask, get, say, useStore } from '../lib/store';
@@ -72,6 +72,7 @@ export default function DiaryPage({ sub }) {
     <>
       <InApp diary={diary} />
       <button type="button" className="btn primary big" onClick={() => setAdding(true)}><Plus size={18} />記一局</button>
+      {BACKUP && <BackupLine />}
       {diary.length > 0 && (
         <div className="row wrap" style={{ gap: '.35rem' }}>
           <button type="button" aria-pressed={!q.t} className={`chip ${q.t ? '' : 'on'}`} onClick={() => pick({ t: '' })}>全部時間</button>
@@ -102,7 +103,6 @@ export default function DiaryPage({ sub }) {
         {diary.length > 0 && !list.length && <p className="muted small">這個條件沒有紀錄，換個條件看看。</p>}
         {!BACKUP && <p className="muted small">只存在這支手機，其他人看不到。換手機前按「複製文字」，到新手機的「記一局」貼上，就能帶過去（不含筆記和選填內容）。</p>}
       </section>
-      {BACKUP && <BackupCard />}
       {adding && <QuickAdd onClose={() => setAdding(false)} />}
     </>
   );
