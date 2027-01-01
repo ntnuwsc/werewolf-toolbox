@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ClipboardList, Copy, Plus, X } from 'lucide-react';
 import QuickAdd from '../components/QuickAdd';
+import BackupCard from '../components/Backup';
+import { BACKUP } from '../lib/env';
 import { DiaryItem } from '../components/Diary';
 import { say, useStore } from '../lib/store';
 import { diaryStats, filterDiary, lineOf, percent, RANGES, RESULT, SIDES } from '../lib/diary';
@@ -71,8 +73,9 @@ export default function DiaryPage({ sub }) {
         {list.length > more && <button type="button" className="btn sm" onClick={() => setMore(more + 50)}>再看 {Math.min(50, list.length - more)} 局</button>}
         {!diary.length && <p className="muted small">還沒有紀錄。按「記一局」，打「12/31 機通 狼人（敗）」這樣一行就好。</p>}
         {diary.length > 0 && !list.length && <p className="muted small">這個條件沒有紀錄，換個條件看看。</p>}
-        <p className="muted small">只存在這支手機，其他人看不到。換手機前按「複製文字」，到新手機的「記一局」貼上，就能帶過去（不含筆記和選填內容）。</p>
+        {!BACKUP && <p className="muted small">只存在這支手機，其他人看不到。換手機前按「複製文字」，到新手機的「記一局」貼上，就能帶過去（不含筆記和選填內容）。</p>}
       </section>
+      {BACKUP && <BackupCard />}
       {adding && <QuickAdd onClose={() => setAdding(false)} />}
     </>
   );

@@ -110,3 +110,5 @@ input[type="date"].field { min-width: 0; width: 100%; -webkit-appearance: none; 
 .say { font-size: 1.1rem; font-weight: 700; line-height: 1.5; padding: .55rem .8rem; border-left: 4px solid var(--accent-text); background: var(--bg-primary); border-radius: 0 8px 8px 0; }
 .say .small { display: block; font-weight: 400; }
 .say.end { border-left-color: var(--border-color); }
+/* 測試版提示 */
+.testbar { margin: 0 0 .7rem; border-radius: 8px; padding: .3rem .8rem; text-align: center; font-size: .8rem; font-weight: 700; color: var(--accent-text); background: var(--bg-card); border-bottom: 1px solid var(--border-color); }

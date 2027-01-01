@@ -8,6 +8,8 @@ import { boardLink, checkHandbook, handbook, HANDBOOK_URL, refreshHandbook } fro
 import { pickBoard } from './lib/game';
 import { play, useAmbience, usePlaying } from './lib/ambience';
 import { flush } from './lib/sheet';
+import { useBackup } from './lib/cloud';
+import { TEST } from './lib/env';
 import { MODES, modeOfTab, setMode } from './lib/mode';
 import { ModeModal, ModeStart } from './components/ModeModal';
 import TimerPage from './pages/TimerPage';
@@ -38,6 +40,7 @@ export default function App() {
   const [switching, setSwitching] = useState(false);
   useTimerSound();
   useAmbience();
+  useBackup();
   const sounding = usePlaying();
   // 復盤記錄在夜晚時自動變暗，避免手機的光照到玩家
   const dim = tab === 'record' && !sub && game.phase === 'night' && prefs.dim;
@@ -72,6 +75,7 @@ export default function App() {
           <button type="button" className="btn sm" onClick={() => set({ theme: order[(order.indexOf(theme) + 1) % 3] })} aria-label={`主題：${name}，點一下切換`} title={name}><Icon size={16} /></button>
         </span>
       </header>
+      {TEST && <p className="testbar">測試版：資料和正式版分開，測試完會清掉</p>}
       <main className="page">{wrong ? null : mode ? <Page key={mode} sub={sub} /> : <ModeStart />}</main>
       {mode && <nav className="tabbar" aria-label="工具">
         {NAV.filter(([key]) => MODES[mode].tabs.includes(key)).map(([key, label, I]) => <a key={key} href={`#${key}`} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'on' : ''}><I size={21} />{label}</a>)}

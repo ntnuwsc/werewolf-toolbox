@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/publish.mjs",
+    "build:test": "vite build --mode test --outDir dist-test && node scripts/publish.mjs test",
     "handbook": "node scripts/sync-handbook.mjs",
     "compare": "node scripts/compare.mjs"
   },

@@ -2,12 +2,13 @@ import { get, set } from './store';
 import { campOf, canonRole, handbook, roleInfo } from './handbook';
 import { seatsOf } from './game';
 import { isoDay } from './shorthand';
+import { clean, MAX, unpack } from './merge';
 import { isBlank, notesText, readNotes, VAGUE, wolfPit } from './notes';
 
 // 個人戰績。只存在這台裝置。一筆是一局：
 // { id, at: 記錄的時間, date: 'YYYY-MM-DD', board, role, camp: 變動陣營最後的陣營, win: true｜false｜null, me: 號碼, first: 首夜出局, sheriff: 當過警長, votes: 放逐票數, hits: 投中狼人數, text: 筆記 }
+// mod：最後修改的時間，合併雲端備份時用
 // first、sheriff 沒填是 null，不列入計算。戰績最多 2000 局，筆記內容留最近 200 局
-const MAX = 2000;
 const NOTES = 200;
 export const hasNotes = (data) => Object.values(data.seats).some((n) => !isBlank(n)) || Object.values(data.free).some(Boolean) || Object.keys(data.votes || {}).length > 0;
 export const dateOf = (d) => d.date || isoDay(new Date(d.at)); // 1.4 版的舊資料沒有 date
@@ -20,9 +21,17 @@ function store(list) {
 }
 // 陣營只有變動陣營和手冊沒有的角色需要另外記；手冊沒有的角色沿用上次選的陣營
 const tidyCamp = (d) => ({ ...d, camp: needsCamp(d.role) ? d.camp || (roleInfo(d.role) ? null : get().diary.find((x) => x.role === d.role && x.camp)?.camp || null) : null });
-export const addGames = (games) => { const now = Date.now(); store([...games.map((g, i) => ({ id: newId(), at: now + i, ...tidyCamp(g) })), ...get().diary]); };
-export const saveGame = (id, patch) => store(get().diary.map((d) => (d.id === id ? tidyCamp({ ...d, ...patch }) : d)));
-export const removeGame = (id) => set({ diary: get().diary.filter((d) => d.id !== id) });
+export const addGames = (games) => { const now = Date.now(); store([...games.map((g, i) => ({ id: newId(), at: now + i, mod: now, ...tidyCamp(g) })), ...get().diary]); };
+export const saveGame = (id, patch) => store(get().diary.map((d) => (d.id === id ? tidyCamp({ ...d, ...patch, mod: Date.now() }) : d)));
+export const removeGame = (id) => set({ diary: get().diary.filter((d) => d.id !== id), gone: { ...get().gone, [id]: Date.now() } });
+// 雲端備份用：要放上去的內容，以及把合併後的結果放回來。筆記只在手機上，不放上去
+export const cloudCopy = () => clean({ games: get().diary.map((d) => ({ ...d, date: dateOf(d) })), gone: get().gone });
+export function applyCloud({ games, gone, same = {} }) {
+  const text = {};
+  get().diary.forEach((d) => { if (d.text) text[same[d.id] || d.id] = d.text; });
+  set({ gone });
+  store(games.map((d) => ({ ...unpack(d), text: text[d.id] || '' })));
+}
 
 // 從這一局的筆記先帶入：身分、放逐票數、投給自己標記為狼的人幾次
 export function draftFromNotes(g, data) {
@@ -35,7 +44,7 @@ export function keepNotes(draft = null) {
   const { game: g, diary, mode } = get();
   const data = readNotes(g.id);
   if (mode !== 'player' || (!hasNotes(data) && !draft)) return false;
-  const item = { ...tidyCamp(draft || draftFromNotes(g, data)), id: g.id, at: Date.now(), text: hasNotes(data) ? notesText(data, g, seatsOf(g)) : '' };
+  const item = { ...tidyCamp(draft || draftFromNotes(g, data)), id: g.id, at: Date.now(), mod: Date.now(), text: hasNotes(data) ? notesText(data, g, seatsOf(g)) : '' };
   store([item, ...diary.filter((d) => d.id !== g.id)]);
   return true;
 }

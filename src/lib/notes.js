@@ -1,9 +1,10 @@
+import { PREFIX } from './env';
 import { load, save } from './storage';
 import { roleInfo, CAMP, campOf } from './handbook';
 
 // 私人筆記的資料。只存在這台裝置，不會送到伺服器
 // { board: undefined｜null｜版型名稱, last: 最多看到第幾天, tags: 自訂標記, me: 我是幾號, seats: { 號碼: { role, claim, checks: [{ night, target, result }], badge: 警徽流, tags, run, text: { up, d1, d2… } } }, free: { up, d1… }, votes }
-const STORE = 'toolbox_notes';
+const STORE = `${PREFIX}notes`;
 export const EMPTY = { last: 1, tags: [], seats: {}, free: {} };
 export const readNotes = (key) => { const n = load(STORE); return n?.key === key && n.data?.seats ? { ...EMPTY, ...n.data } : EMPTY; };
 export const writeNotes = (key, data) => save(STORE, { key, data });

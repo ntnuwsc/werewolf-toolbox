@@ -11,7 +11,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   const home = new URL('./', self.registration.scope).href;
   // 手冊和試算表不經過這裡
-  if (e.request.method !== 'GET' || !url.href.startsWith(home)) return;
+  if (e.request.method !== 'GET' || !url.href.startsWith(home) || url.href.startsWith(`${home}test/`)) return; // 測試版不存離線檔
   const key = e.request.mode === 'navigate' ? home : url.origin + url.pathname;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);

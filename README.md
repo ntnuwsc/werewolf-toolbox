@@ -35,3 +35,8 @@
 
 每次修改前先取得 werewolf-system 的最新版，執行 `node scripts/compare.mjs ../werewolf-system`。
 顯示「不同」或「有更新」時，先把規則搬過來；看完並處理好後加 `--done` 記下來。
+
+## 測試版和戰績備份
+
+- `npm run build:test` 產生 `test/index.html`（網址 /werewolf-toolbox/test/）。儲存名稱用 `toolboxtest_`，雲端用 `toolboxDiaryTest`，和正式版分開。
+- 戰績備份在 `src/lib/cloud.js`（登入、讀寫）、`src/lib/merge.js`（合併）、`src/components/Backup.jsx`（畫面）。`src/lib/env.js` 的 `BACKUP` 決定正式版要不要顯示。

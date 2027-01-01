@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { load, save } from './storage';
+import { PREFIX } from './env';
 
 // 整個工具箱只有這一份狀態。四個工具都讀這裡，所以改一處，其他地方會一起更新
 // game：這一局；timer：計時器；wheels、boardWheel：轉盤；history：這台裝置的過往復盤；sheet：試算表設定；prefs：個人設定
-const KEY = (k) => `toolbox_${k}`;
+const KEY = (k) => `${PREFIX}${k}`;
 export const TIMER_PREFS = { slots: [30, 60, 90, 120, 150], warn: 5 };
 
 export function blankGame(patch = {}) {
@@ -34,6 +35,8 @@ let state = {
   boardWheel: saved('boardWheel', { mode: 'cat', cats: [], own: [], skip: [] }, (v) => Array.isArray(v.cats)),
   history: (() => { const h = load(KEY('history')); return Array.isArray(h) ? h : []; })(),
   diary: (() => { const d = load(KEY('diary')); return Array.isArray(d) ? d : []; })(), // 玩家的過往筆記和戰績
+  gone: (() => { const m = load(KEY('gone')); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; })(), // 刪除過的戰績編號和時間，合併雲端時才不會跑回來
+  cloud: saved('cloud', { on: false, uid: null, mail: '', rev: 0, at: null }, (v) => typeof v.on === 'boolean'), // 戰績的雲端備份，見 cloud.js
   short: (() => { const m = load(KEY('short')); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; })(), // 記住使用者選過的版型簡稱
   sheet: saved('sheet', { url: '', auto: true, roster: [], voids: [] }, (v) => typeof v.url === 'string'),
   // 玩家或上帝。兩邊各有自己的一局，切換時把另一邊的收在 parked
