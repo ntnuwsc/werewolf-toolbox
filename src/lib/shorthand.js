@@ -125,19 +125,25 @@ function findRoles(word, boardName) {
   const hit = like(word, mine);
   return hit.length ? hit : word.length > 1 ? like(word, Object.keys(roles)) : [];
 }
-// 一個詞裡有兩件事：
-// 「裝甲女巫」「機械狼學女巫」→ 會學習的角色＋學到的身分；「幸運女巫」「傀儡獵人」→ 身分＋後來的狀態
-// 角色會不會學習看手冊的技能說明；狀態改變後的陣營也照手冊
-const learns = (r) => (handbook().roles[r]?.text || '').includes('：學習】');
-const STATES = [[/^幸運兒?/, '幸運兒', () => null], [/^傀儡/, '傀儡', (cast) => (cast.includes('吸血鬼騎士') ? 'third' : 'wolf')], [/^轉化者?/, '轉化者', () => 'wolf'], [/^新郎/, '新郎', () => 'third'], [/^證婚人?/, '證婚人', () => 'third']];
+// 一個詞裡有兩件事（社長確認，2027-01-01）：
+// 「裝甲女巫」「百變熊」「盜寶攝夢人」→ 身分是前面那個，另一個寫進備註。前面是狼人陣營就算狼人
+// 「傀儡獵人」「幸運女巫」→ 身分是後面那個，狀態寫進備註，陣營照手冊改
+// 會學習的角色看手冊的技能說明；其他會拿到別的身分的角色寫在 TAKES
+const TAKES = { 百變狼王: '變成', 盜寶大師: '底牌', 蝕日侍女: '吞噬', 祈求者: '祈求', 影子: '繼承', 覺醒孤獨少女: '繼承', 混血兒: '榜樣', 盜賊: '選' };
+const FOLLOW = ['影子', '覺醒孤獨少女', '混血兒', '盜賊']; // 手冊寫明勝負跟著另一個身分的
+const takes = (r) => ((handbook().roles[r]?.text || '').includes('：學習】') ? '學' : TAKES[r]);
+const campBy = (r) => { const c = r === '狼' ? 'wolf' : r === '第三方' ? 'third' : VAGUE.some((v) => v[0] === r) ? 'good' : campOf(r); return c === 'variable' ? null : c === 'wolf' || c === 'third' ? c : 'good'; };
+const STATES = [[/^幸運兒?/, '幸運兒', () => null], [/^傀儡/, '傀儡', (cast) => (cast.includes('吸血鬼騎士') ? 'third' : 'wolf')], [/^轉化者?/, '轉化者', () => 'wolf'], [/^感染者?/, '感染者', (cast) => (cast.includes('種狼') ? 'wolf' : null)], [/^新郎/, '新郎', () => 'third'], [/^證婚人?/, '證婚人', () => 'third']];
 function phrase(word, board) {
   const mine = board ? castOf(board) : Object.keys(handbook().roles);
-  const one = (w) => { const exact = exactRole(w); if (exact) return !board || mine.includes(exact) ? exact : null; const hit = board || w.length > 1 ? like(w, mine) : []; return hit.length === 1 ? hit[0] : null; };
+  const one = (w) => { const exact = exactRole(w); if (exact) return !board || VAGUE.some((v) => v[0] === exact) || mine.includes(exact) ? exact : null; const hit = board || w.length > 1 ? like(w, mine) : []; return hit.length === 1 ? hit[0] : null; };
   for (let i = word.length - 1; i > 0; i -= 1) {
-    const [a, b] = [word.slice(0, i), word.slice(i).replace(/^(學習?到?了?)/, '')];
-    const who = mine.filter((r) => learns(r) && piece(a, r) === 0);
+    const [a, b] = [word.slice(0, i), word.slice(i).replace(/^(學習?到?了?|變成?|底牌|吞噬|繼承|榜樣是?|選了?|祈求)/, '')];
+    const able = mine.filter(takes);
+    const close = able.filter((r) => piece(a, r) === 0);
+    const who = close.length ? close : able.filter((r) => piece(a, r) !== null);
     const what = b && who.length === 1 ? one(b) : null;
-    if (what) return { role: who[0], note: `學${what}` };
+    if (what) return { role: who[0], note: `${takes(who[0])}${what}`, camp: FOLLOW.includes(who[0]) ? campBy(what) : null, take: true };
   }
   for (const [re, name, camp] of STATES) { const rest = word.replace(re, ''); const role = rest !== word && rest ? one(rest) : null; if (role) return { role, note: name, camp: camp(mine) }; }
   // 前面多了不認得的字、後面是這個版型的身分：多的字放備註
@@ -216,10 +222,11 @@ export function readLine(line) {
   let words = rest.split(/[\s,、・|;]+/).filter(Boolean).filter((w) => { const m = /^(學習?到?了?)(.+)$/.exec(w); if (!m || !findRoles(m[2]).length) return true; notes.push(w); return false; });
   notes.push(res.note.replace(/[()]/g, ' '), tail.join(' '));
   // 整串本身就是版型（例如 狼王守衛）則不拆
-  const study = (w) => !guessBoard(w).named && Boolean(phrase(w, null)?.note.startsWith('學')); // 只寫「裝甲女巫」
+  const study = (w) => !guessBoard(w).named && Boolean(phrase(w, null)?.take); // 只寫「裝甲女巫」
   // 開頭就是完整的版型名稱、後面剛好是身分，直接拆開
   const start = words.length === 1 && !handbook().boards.some((b) => tidy(b.name) === words[0]) && handbook().boards.filter((b) => words[0].startsWith(tidy(b.name))).sort((a, b) => b.name.length - a.name.length)[0];
-  if (start && exactRole(words[0].slice(start.name.length))) words = [start.name, words[0].slice(start.name.length)];
+  const after = start ? words[0].slice(start.name.length) : '';
+  if (start && (exactRole(after) || phrase(after, start)?.take)) words = [start.name, words[0].slice(start.name.length)];
   if (words.length === 1 && !exactRole(words[0]) && !guessBoard(words[0]).named && !study(words[0])) { const cut = split(words[0]); if (cut) words = [cut.a, cut.b]; }
   // 前面幾個詞就是版型時，剩下的都屬於身分，例如「迷霧裝甲 裝甲 女巫」
   if (words.length > 2) for (let k = words.length - 1; k > 0; k -= 1) if (guessBoard(words.slice(0, k).join('')).named) { words = [words.slice(0, k).join(''), words.slice(k).join('')]; break; }
