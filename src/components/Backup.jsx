@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Cloud, CloudOff } from 'lucide-react';
 import { Modal } from './ui';
 import { ask, say, useStore } from '../lib/store';
+import { TEST } from '../lib/env';
 import { inApp, outside } from '../lib/carry';
 import { begin, loadSdk, otherOwner, pending, removeCloud, signIn, signOut, sync, useCloud } from '../lib/cloud';
 
@@ -17,6 +18,7 @@ const Privacy = () => (
       <li>在網頁上只有你看得到自己的戰績，聯賽管理者也看不到。管理 Firebase 後台的社長技術上可以看到，但不會拿來用。</li>
       <li>不會算進社團統計或暗月聯賽。你可以隨時在這裡刪除雲端備份。</li>
     </ul>
+    <p className="small"><a href={TEST ? '../privacy.html' : 'privacy.html'} target="_blank" rel="noreferrer">完整的隱私權說明</a></p>
   </details>
 );
 

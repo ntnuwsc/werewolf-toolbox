@@ -4,7 +4,7 @@ import { Modal } from './ui';
 import GameForm from './GameForm';
 import { ask, say, useStore } from '../lib/store';
 import { newGame, seatsOf } from '../lib/game';
-import { draftFromNotes, keepNotes, lineOf, removeGame, saveGame } from '../lib/diary';
+import { needsCamp, SIDES, draftFromNotes, keepNotes, lineOf, removeGame, saveGame } from '../lib/diary';
 import { go } from '../lib/route';
 
 // 一局結束：確認身分和勝敗，筆記一起收進戰績
@@ -31,7 +31,7 @@ export function FinishNotes({ g, data, onMe, onClose }) {
 export function DiaryItem({ item }) {
   const [draft, setDraft] = useState(null);
   const copy = async (text) => { try { await navigator.clipboard.writeText(text); say('已複製'); } catch { say('這個瀏覽器不能自動複製'); } };
-  const more = [item.me && `我是 ${item.me} 號`, item.first === true && '首夜出局', item.sheriff && '當過警長', item.votes > 0 && `放逐票投 ${item.votes} 次，投中狼人 ${item.hits || 0} 次`].filter(Boolean);
+  const more = [item.camp && !needsCamp(item.role) && `後來變成${SIDES[item.camp]}陣營`, item.me && `我是 ${item.me} 號`, item.first === true && '首夜出局', item.sheriff && '當過警長', item.votes > 0 && `放逐票投 ${item.votes} 次，投中狼人 ${item.hits || 0} 次`].filter(Boolean);
   return (
     <section className="card stack">
       <div className="row between"><h2>{lineOf(item)}</h2><button type="button" className="btn sm" style={{ flex: 'none' }} onClick={() => go('diary')}>回戰績</button></div>

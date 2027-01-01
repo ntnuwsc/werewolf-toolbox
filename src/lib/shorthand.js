@@ -2,7 +2,7 @@ import { boardRoles, campOf, canonRole, handbook } from './handbook';
 import { VAGUE } from './notes';
 import { get, set } from './store';
 
-// 把一行簡單的記錄讀成一局，例如「12/31 機通 狼人（敗）」「12/31 機通 機械狼（敗）學女巫」
+// 把一行簡單的記錄讀成一局，例如「1/1 機通 機械狼 敗 學女巫」「1/1 迷霧裝甲 裝甲女巫 敗」
 // 版型簡稱的判讀（findBoards）：先比名稱，再比版型裡的角色，最後容許打錯一個字；有寫身分時，優先選有那個身分的版型
 // 有好幾個可能時不猜，交給使用者選；選過的簡稱會記住（store 的 short）
 
@@ -125,6 +125,25 @@ function findRoles(word, boardName) {
   const hit = like(word, mine);
   return hit.length ? hit : word.length > 1 ? like(word, Object.keys(roles)) : [];
 }
+// 一個詞裡有兩件事：
+// 「裝甲女巫」「機械狼學女巫」→ 會學習的角色＋學到的身分；「幸運女巫」「傀儡獵人」→ 身分＋後來的狀態
+// 角色會不會學習看手冊的技能說明；狀態改變後的陣營也照手冊
+const learns = (r) => (handbook().roles[r]?.text || '').includes('：學習】');
+const STATES = [[/^幸運兒?/, '幸運兒', () => null], [/^傀儡/, '傀儡', (cast) => (cast.includes('吸血鬼騎士') ? 'third' : 'wolf')], [/^轉化者?/, '轉化者', () => 'wolf'], [/^新郎/, '新郎', () => 'third'], [/^證婚人?/, '證婚人', () => 'third']];
+function phrase(word, board) {
+  const mine = board ? castOf(board) : Object.keys(handbook().roles);
+  const one = (w) => { const exact = exactRole(w); if (exact) return !board || mine.includes(exact) ? exact : null; const hit = board || w.length > 1 ? like(w, mine) : []; return hit.length === 1 ? hit[0] : null; };
+  for (let i = word.length - 1; i > 0; i -= 1) {
+    const [a, b] = [word.slice(0, i), word.slice(i).replace(/^(學習?到?了?)/, '')];
+    const who = mine.filter((r) => learns(r) && piece(a, r) === 0);
+    const what = b && who.length === 1 ? one(b) : null;
+    if (what) return { role: who[0], note: `學${what}` };
+  }
+  for (const [re, name, camp] of STATES) { const rest = word.replace(re, ''); const role = rest !== word && rest ? one(rest) : null; if (role) return { role, note: name, camp: camp(mine) }; }
+  // 前面多了不認得的字、後面是這個版型的身分：多的字放備註
+  if (board) for (let i = 1; i < word.length; i += 1) { const role = exactRole(word.slice(i)); if (role && mine.includes(role)) return { role, note: word.slice(0, i), loose: true }; }
+  return null;
+}
 // 有這個角色的版型，配置和原本的版型最接近的放前面。身分和版型對不起來時給使用者參考
 export function boardsWith(role, from) {
   const { boards } = handbook();
@@ -162,7 +181,7 @@ const SIDE = { 好人: 'good', 狼人: 'wolf', 第三方: 'third' };
 function readResult(text) {
   const team = new RegExp(`(?:^|[\\s(])(好人|狼人|第三方)(?:陣營)?(?:${WIN})(?=[\\s)]|$)\\)?`).exec(text);
   if (team && text.slice(0, team.index).trim().split(/\s+/).length > 1) return { rest: text.slice(0, team.index), win: null, team: SIDE[team[1]], note: text.slice(team.index + team[0].length) };
-  const m = new RegExp(`\\(\\s*(${WIN}|${LOSE})\\s*\\)`).exec(text) || new RegExp(`(?:^|\\s)(${WIN}|${LOSE})(?=\\s|$)`).exec(text) || new RegExp(`(${WIN}|${LOSE})\\s*$`).exec(text);
+  const m = new RegExp(`\\(\\s*(${WIN}|${LOSE})\\s*\\)`).exec(text) || new RegExp(`(?:^|\\s)(${WIN}|${LOSE})(?=\\s|$)`).exec(text) || new RegExp(`(${WIN}|${LOSE})(?=\\s|$|[學,。!])`).exec(text);
   if (!m) return { rest: text, win: null, note: '' };
   const win = new RegExp(`^(${WIN})$`).test(m[1]);
   const before = text.slice(0, m.index);
@@ -171,12 +190,14 @@ function readResult(text) {
 
 // 沒有空格時，從哪裡拆開：前面認得出版型、後面認得出身分，身分越長越好
 function split(w) {
+  const tight = (b, name) => { const two = phrase(b, handbook().boards.find((x) => x.name === name) || null); return two && !two.loose; };
   const found = [];
   for (let i = 1; i < w.length; i += 1) {
     const [a, b] = [w.slice(0, i), w.slice(i)];
     const exact = exactRole(b);
     const g = guessBoard(a, exact);
     if (exact) found.push({ a, b, rank: (g.named ? 0 : g.hits.length ? 1 : 2) });
+    else if (g.named && g.hits.length === 1 && tight(b, g.hits[0])) found.push({ a, b, rank: 0 });
     else if (g.named && g.hits.length === 1 && findRoles(b, g.hits[0]).length === 1 && hasRole(handbook().boards.find((x) => x.name === g.hits[0]) || { config: {} }, findRoles(b, g.hits[0])[0])) found.push({ a, b, rank: 3 });
   }
   return found.sort((x, y) => x.rank - y.rank)[0];
@@ -192,22 +213,32 @@ export function readLine(line) {
   const notes = [];
   // 括號裡不是勝敗的字、「學到某某」也是備註
   const rest = number(res.rest).replace(/\(([^()]*)\)/g, (all, t) => { notes.push(t); return ' '; }).replace(/[()]/g, ' ');
-  let words = rest.split(/[\s,、・|;]+/).filter(Boolean).filter((w) => { const study = /^(學習?到?了?)(.+)$/.exec(w); if (!study || !findRoles(study[2]).length) return true; notes.push(w); return false; });
+  let words = rest.split(/[\s,、・|;]+/).filter(Boolean).filter((w) => { const m = /^(學習?到?了?)(.+)$/.exec(w); if (!m || !findRoles(m[2]).length) return true; notes.push(w); return false; });
   notes.push(res.note.replace(/[()]/g, ' '), tail.join(' '));
   // 整串本身就是版型（例如 狼王守衛）則不拆
-  if (words.length === 1 && !exactRole(words[0]) && !guessBoard(words[0]).named) { const cut = split(words[0]); if (cut) words = [cut.a, cut.b]; }
+  const study = (w) => !guessBoard(w).named && Boolean(phrase(w, null)?.note.startsWith('學')); // 只寫「裝甲女巫」
+  // 開頭就是完整的版型名稱、後面剛好是身分，直接拆開
+  const start = words.length === 1 && !handbook().boards.some((b) => tidy(b.name) === words[0]) && handbook().boards.filter((b) => words[0].startsWith(tidy(b.name))).sort((a, b) => b.name.length - a.name.length)[0];
+  if (start && exactRole(words[0].slice(start.name.length))) words = [start.name, words[0].slice(start.name.length)];
+  if (words.length === 1 && !exactRole(words[0]) && !guessBoard(words[0]).named && !study(words[0])) { const cut = split(words[0]); if (cut) words = [cut.a, cut.b]; }
+  // 前面幾個詞就是版型時，剩下的都屬於身分，例如「迷霧裝甲 裝甲 女巫」
+  if (words.length > 2) for (let k = words.length - 1; k > 0; k -= 1) if (guessBoard(words.slice(0, k).join('')).named) { words = [words.slice(0, k).join(''), words.slice(k).join('')]; break; }
   // 身分寫在前面也認得。兩個都說得通時，照「版型 身分」的順序
   if (words.length > 1 && !exactRole(words.at(-1)) && exactRole(words[0]) && (guessBoard(words.at(-1)).named || !guessBoard(words[0]).named)) words = [...words.slice(1), words[0]];
-  const single = words.length === 1 && exactRole(words[0]) && words[0] !== '';
+  const single = words.length === 1 && (exactRole(words[0]) || study(words[0]));
   const roleWord = words.length > 1 || single ? words.at(-1) : '';
   const boardWord = words.slice(0, roleWord ? -1 : undefined).join('').slice(0, 30);
   const guess = boardWord ? guessBoard(boardWord, roleWord && exactRole(roleWord)) : { hits: [], near: [] };
   let boards = guess.hits;
   // 身分是簡稱時，用它再縮小一次範圍
-  if (boards.length > 1 && roleWord && !exactRole(roleWord)) { const fit = boards.filter((n) => like(roleWord, castOf(handbook().boards.find((b) => b.name === n))).length); if (fit.length) boards = fit; }
+  if (boards.length > 1 && roleWord && !exactRole(roleWord)) { const fit = boards.filter((n) => like(roleWord, castOf(handbook().boards.find((b) => b.name === n))).length || phrase(roleWord, handbook().boards.find((b) => b.name === n))); if (fit.length) boards = fit; }
   const one = boards.length === 1 && !guess.ask;
   const board = one ? boards[0] : boardWord;
-  const roles = roleWord ? findRoles(roleWord, board) : [];
+  // 先當成一個角色看；認不出來，或版型裡沒有這個角色，再當成兩件事看
+  const book = handbook().boards.find((b) => b.name === board) || null;
+  let roles = roleWord ? findRoles(roleWord, board) : [];
+  const two = roleWord && !exactRole(roleWord) && (!roles.length || (book && !roles.some((r) => hasRole(book, r)))) ? phrase(roleWord, book) : null;
+  if (two) { roles = [two.role]; notes.unshift(two.note); }
   const role = roles.length === 1 ? roles[0] : roleWord;
   const camp = role && handbook().roles[role] ? campOf(role) : null;
   const win = res.team ? (camp && camp !== 'variable' ? (camp === 'wolf' || camp === 'third' ? camp : 'good') === res.team : null) : res.win;
@@ -219,6 +250,6 @@ export function readLine(line) {
   else if (!roles.length) warn.push(`「${roleWord}」不在手冊上，會照你打的記`);
   if (win === null) warn.push('沒有寫勝敗');
   const note = notes.map((t) => t.replace(/^[\s,，、：:#]*(備註|註)?[\s：:]*/, '').trim()).filter(Boolean).join(' ').replace(/,/g, '，').slice(0, NOTE);
-  return { date: day.date, board, role, win, me, note, boardWord, boards: one ? [] : boards, near: one ? guess.near : [], roleWord, roles: roles.length > 1 ? roles : [], warn };
+  return { date: day.date, board, role, camp: two?.camp || null, win, me, note, boardWord, boards: one ? [] : boards, near: one ? guess.near : [], roleWord, roles: roles.length > 1 ? roles : [], warn };
 }
 export const NOTE = 100; // 備註最多幾個字

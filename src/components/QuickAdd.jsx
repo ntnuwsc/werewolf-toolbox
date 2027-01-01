@@ -38,7 +38,9 @@ export default function QuickAdd({ onClose }) {
   const change = (value) => {
     setText(value);
     const all = value.split('\n').filter((l) => l.trim());
-    setTyped(all.length === 1 ? { ...pickOf(readLine(all[0])), ...fixed[all[0].trim()] } : {});
+    const next = all.length === 1 ? { ...pickOf(readLine(all[0])), ...fixed[all[0].trim()] } : {};
+    if (next.role !== typed.role) setManual({ ...manual, camp: null }); // 換了身分，之前選的陣營就不算
+    setTyped(next);
   };
   // 欄位改過的以欄位為準，直到再改文字
   const edit = (next) => {
@@ -63,8 +65,8 @@ export default function QuickAdd({ onClose }) {
     <Modal title="記一局" icon={<PenLine size={19} />} onClose={onClose}
       footer={<button type="button" className="btn primary" disabled={!ready} onClick={save}>{many ? (waiting ? `還有 ${waiting} 局要選` : `加入 ${list.length} 局`) : '記下來'}</button>}>
       <label className="stack" style={{ gap: '.35rem' }}><span className="bold">打一行就好</span>
-        <textarea className="field" rows={Math.min(6, Math.max(1, text.split('\n').length))} style={{ resize: 'none' }} placeholder="12/31 機通 狼人（敗）" value={text} onChange={(e) => change(e.target.value)} />
-        <span className="muted small">日期、版型、身分、勝敗，後面可以加備註，例如「機通 機械狼（敗）學女巫」。可以打簡稱，沒寫日期就是今天。貼上很多行可以一次加入。</span></label>
+        <textarea className="field" rows={Math.min(6, Math.max(1, text.split('\n').length))} style={{ resize: 'none' }} placeholder="1/1 機通 機械狼 敗 學女巫" value={text} onChange={(e) => change(e.target.value)} />
+        <span className="muted small">日期、版型、身分、勝敗，後面可以加備註。例如：<br />1/1 機通 機械狼 敗 學女巫<br />1/1 迷霧裝甲 裝甲女巫 敗<br />可以打簡稱，沒寫日期就是今天。貼上很多行可以一次加入。</span></label>
       {!many && rows[0] && <Doubt row={rows[0]} onPick={(k, n) => choose(rows[0], k, n)} />}
       {!many && rows[0]?.warn.filter((w) => w.includes('「')).map((w) => <p key={w} className={`small ${w.startsWith('「') ? 'muted' : 'warn'}`}>{w}</p>)}
       {!many && <GameForm value={draft} onChange={edit} />}

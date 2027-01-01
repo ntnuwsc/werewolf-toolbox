@@ -98,7 +98,7 @@ export default function DiaryPage({ sub }) {
         <div className="row between"><h2 className="row"><ClipboardList size={18} />紀錄 {list.length} 局</h2>{list.length > 0 && <button type="button" className="btn sm" onClick={copy}><Copy size={14} />複製文字</button>}</div>
         {list.slice(0, more).map((d) => <button key={d.id} type="button" className="list-btn game" onClick={() => go('diary', d.id)}><span>{lineOf({ ...d, win: null })}</span><small className={d.win === null ? '' : d.win ? 'ok bold' : 'danger bold'}>{RESULT(d.win) || '沒記勝敗'}{d.text ? '・有筆記' : ''}</small>{d.note && <span className="memo">{d.note}</span>}</button>)}
         {list.length > more && <button type="button" className="btn sm" onClick={() => setMore(more + 50)}>再看 {Math.min(50, list.length - more)} 局</button>}
-        {!diary.length && <p className="muted small">還沒有紀錄。按「記一局」，打「12/31 機通 狼人（敗）」這樣一行就好。</p>}
+        {!diary.length && <p className="muted small">還沒有紀錄。按「記一局」，打一行就好，例如「1/1 機通 機械狼 敗 學女巫」。</p>}
         {diary.length > 0 && !list.length && <p className="muted small">這個條件沒有紀錄，換個條件看看。</p>}
         {!BACKUP && <p className="muted small">只存在這支手機，其他人看不到。換手機前按「複製文字」，到新手機的「記一局」貼上，就能帶過去（不含筆記和選填內容）。</p>}
       </section>

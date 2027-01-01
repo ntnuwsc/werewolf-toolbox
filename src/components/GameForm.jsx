@@ -54,6 +54,8 @@ export default function GameForm({ value: d, onChange, seat = true }) {
       <details className="inset"><summary>更多（選填）</summary>
         <div className="stack" style={{ marginTop: '.6rem' }}>
           {seat && <label className="row between"><span className="bold small">我是幾號</span><select className="field" style={{ width: 96 }} value={d.me || ''} onChange={(e) => put({ me: Number(e.target.value) || null })}><option value="">—</option>{Array.from({ length: Math.max(board?.players || 12, d.me || 0) }, (_, i) => <option key={i} value={i + 1}>{i + 1} 號</option>)}</select></label>}
+          {!needsCamp(d.role) && <Choice label="後來變成" value={d.camp} options={Object.entries(SIDES)} onPick={(v) => put({ camp: v })} />}
+          {!needsCamp(d.role) && <span className="muted small">傀儡、轉化者等換了陣營才要選。</span>}
           <Choice label="首夜出局" value={d.first} options={[[true, '是'], [false, '否']]} onPick={(v) => put({ first: v })} />
           <Choice label="當過警長" value={d.sheriff} options={[[true, '是'], [false, '否']]} onPick={(v) => put({ sheriff: v })} />
           <Count label="投了幾次放逐票" value={d.votes} max={30} onChange={(n) => put({ votes: n || null, hits: n ? Math.min(d.hits || 0, n) : null })} />

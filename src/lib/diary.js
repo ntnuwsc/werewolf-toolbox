@@ -19,8 +19,8 @@ function store(list) {
   let left = NOTES;
   set({ diary: list.sort(order).slice(0, MAX).map((d) => { if (!d.text) return d; left -= 1; return left >= 0 ? d : { ...d, text: '' }; }) });
 }
-// 陣營只有變動陣營、手冊沒有的角色、沒寫身分時需要另外記；手冊沒有的角色沿用上次選的陣營
-const tidyCamp = (d) => ({ ...d, camp: needsCamp(d.role) ? d.camp || (!d.role || roleInfo(d.role) ? null : get().diary.find((x) => x.role === d.role && x.camp)?.camp || null) : null });
+// 陣營只有變動陣營、手冊沒有的角色、沒寫身分、後來換陣營（傀儡、轉化者等）時需要另外記；手冊沒有的角色沿用上次選的陣營
+const tidyCamp = (d) => ({ ...d, camp: needsCamp(d.role) ? d.camp || (!d.role || roleInfo(d.role) ? null : get().diary.find((x) => x.role === d.role && x.camp)?.camp || null) : d.camp && d.camp !== side({ ...d, camp: null }) ? d.camp : null });
 export const addGames = (games) => { const now = Date.now(); store([...games.map((g, i) => ({ id: newId(), at: now + i, mod: now, ...tidyCamp(g) })), ...get().diary]); };
 export const saveGame = (id, patch) => store(get().diary.map((d) => (d.id === id ? tidyCamp({ ...d, ...patch, mod: Date.now() }) : d)));
 export const removeGame = (id) => set({ diary: get().diary.filter((d) => d.id !== id), gone: { ...get().gone, [id]: Date.now() } });
