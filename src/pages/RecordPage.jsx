@@ -114,8 +114,12 @@ function FinishModal({ onClose, show }) {
   const g = useStore('game');
   const sheet = useStore('sheet');
   const tip = suggestWinner(g);
-  const [winner, setWinner] = useState(tip?.winner || null);
-  const [reason, setReason] = useState(tip?.reason || '');
+  // 有第三方存活，或版型另外寫了獲勝條件時，不先幫上帝選，只列出條件
+  const rules = (boardOf(g)?.notices || []).filter((n) => /獲勝|勝利/.test(n));
+  const others = seatsOf(g).filter((s) => isAlive(g, s) && campAt(g, s) === 'third');
+  const unsure = rules.length > 0 || others.length > 0;
+  const [winner, setWinner] = useState(unsure ? null : tip?.winner || null);
+  const [reason, setReason] = useState(unsure ? '' : tip?.reason || '');
   const [keep, setKeep] = useState(sheet.auto);
   const missing = missingRoles(g);
   const odd = seatsOf(g).filter((s) => g.roles[s] && campOf(g.roles[s]) === 'variable');
@@ -133,8 +137,9 @@ function FinishModal({ onClose, show }) {
     <Modal title="結束這一局" icon={<Flag size={20} />} onClose={onClose} footer={<button type="button" className="btn primary" disabled={!winner || missing.length > 0} onClick={finish}>完成復盤記錄</button>}>
       {missing.length > 0 && <div className="alert"><span className="bold warn">還有 {missing.length} 人沒填身分：{list(missing)}</span><button type="button" className="btn sm primary" onClick={() => show('identity', { back: 'finish' })}>填身分</button></div>}
       <span className="bold">哪一方獲勝</span>
-      <div className="row wrap">{Object.entries(WINNER).filter(([k]) => k !== 'third' || third || !g.board).map(([k, l]) => <button key={k} type="button" aria-pressed={winner === k} className={`btn grow ${winner === k ? 'on' : ''}`} onClick={() => setWinner(k)}>{l.replace('陣營獲勝', '')}</button>)}</div>
-      {tip && <p className="muted small">依目前存活推算：{WINNER[tip.winner]}（{tip.reason}）</p>}
+      <div className="row wrap">{Object.entries(WINNER).filter(([k]) => k !== 'third' || third || unsure || !g.board).map(([k, l]) => <button key={k} type="button" aria-pressed={winner === k} className={`btn grow ${winner === k ? 'on' : ''}`} onClick={() => setWinner(k)}>{l.replace('陣營獲勝', '')}</button>)}</div>
+      {tip && !unsure && <p className="muted small">依目前存活推算：{WINNER[tip.winner]}（{tip.reason}）</p>}
+      {unsure && <div className="inset stack small" style={{ gap: '.3rem' }}>{tip && <span>{tip.reason}。</span>}{others.length > 0 && <span className="bold">第三方還存活：{others.map((s) => `${s} 號${g.roles[s]}`).join('、')}</span>}{rules.length > 0 ? <ul className="list">{rules.map((n) => <li key={n}>{n}</li>)}</ul> : <span>請依角色說明判斷誰獲勝。</span>}</div>}
       <label className="stack"><span className="bold">原因（選填）</span><input className="field" maxLength={40} placeholder="例如：平民全部出局" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       {odd.map((s) => <div key={s} className="stack"><span className="bold small">{s} 號{g.roles[s]}最後的陣營</span><div className="row wrap" style={{ gap: '.35rem' }}>{CAMP_ORDER.filter((c) => c !== 'god').map((c) => <button key={c} type="button" aria-pressed={campAt(g, s) === c} className={`chip ${campAt(g, s) === c ? 'on' : ''}`} onClick={() => edit((x) => { x.camps[s] = c; })}>{c === 'variable' ? '未定（不算輸贏）' : c === 'villager' ? '好人' : CAMP[c].short}</button>)}</div></div>)}
       {sheet.url ? <label className="check small"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />存進社團試算表（測試的局可以取消）</label> : <p className="muted small">這台裝置還沒連接社團試算表，這局會先存在這台裝置，之後可以補存。</p>}

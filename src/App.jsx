@@ -8,6 +8,7 @@ import { boardLink, checkHandbook, handbook, HANDBOOK_URL, refreshHandbook } fro
 import { pickBoard } from './lib/game';
 import { play, useAmbience, usePlaying } from './lib/ambience';
 import { flush } from './lib/sheet';
+import { useUnsaved } from './lib/storage';
 import { useBackup } from './lib/cloud';
 import { TEST } from './lib/env';
 import { MODES, modeOfTab, setMode } from './lib/mode';
@@ -42,6 +43,7 @@ export default function App() {
   useAmbience();
   useBackup();
   const sounding = usePlaying();
+  const unsaved = useUnsaved();
   // 復盤記錄在夜晚時自動變暗，避免手機的光照到玩家
   const dim = tab === 'record' && !sub && game.phase === 'night' && prefs.dim;
   useEffect(() => { document.documentElement.dataset.theme = dim ? 'night' : theme; }, [dim, theme]);
@@ -76,6 +78,7 @@ export default function App() {
         </span>
       </header>
       {TEST && <p className="testbar">測試版：資料和正式版分開，測試完會清掉</p>}
+      {unsaved && <p className="alert unsaved" role="alert"><span className="small bold">這支手機存不進資料，重新整理後，剛剛記的會不見。請先用「複製」或「匯出」留一份，再清出瀏覽器的儲存空間，或關掉無痕模式。</span></p>}
       <main className="page">{wrong ? null : mode ? <Page key={mode} sub={sub} /> : <ModeStart />}</main>
       {mode && <nav className="tabbar" aria-label="工具">
         {NAV.filter(([key]) => MODES[mode].tabs.includes(key)).map(([key, label, I]) => <a key={key} href={`#${key}`} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'on' : ''}><I size={21} />{label}</a>)}

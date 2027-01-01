@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, BookMarked, Copy, Plus, Trophy, X } from 'lucide-react';
 import GameBar from '../components/GameBar';
 import RolePicker from '../components/RolePicker';
@@ -7,9 +7,10 @@ import NoteVotes from '../components/NoteVotes';
 import { boardRoles, campOf } from '../lib/handbook';
 import { ask, edit as editGame, say, useStore } from '../lib/store';
 import { boardOf, recording, seatsOf } from '../lib/game';
+import { onReturn } from '../lib/storage';
 import { go } from '../lib/route';
 import { hasNotes } from '../lib/diary';
-import { claimLines, notesText, reportsOn, wolfPit, EMPTY, RUN, TAGS, dayLabel, daysOf, readNotes, roleColor, sameVotes, voteRounds, writeNotes } from '../lib/notes';
+import { claimLines, notesChanged, notesText, reportsOn, wolfPit, EMPTY, RUN, TAGS, dayLabel, daysOf, readNotes, roleColor, sameVotes, voteRounds, writeNotes } from '../lib/notes';
 
 // 私人筆記。只存在這台裝置；開新的一局就是新的一份。人數、版型、上警、出局和其他工具共用
 export default function NotesPage() {
@@ -29,6 +30,7 @@ function Notes({ g }) {
   const key = g.id;
   const seats = seatsOf(g);
   const [data, setData] = useState(() => { const d = readNotes(key); return { ...d, last: Math.max(d.last, g.day || 1) }; });
+  useEffect(() => onReturn(() => { if (notesChanged()) setData(readNotes(key)); }), [key]); // 另一個分頁改過筆記
   const [day, setDay] = useState(recording(g) && g.day > 0 ? (g.day === 1 && g.pending ? 'up' : `d${g.day}`) : 'up');
   const [open, setOpen] = useState(null);
   const [picking, setPicking] = useState(null); // role｜claim

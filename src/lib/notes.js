@@ -1,5 +1,5 @@
 import { PREFIX } from './env';
-import { load, save } from './storage';
+import { changed, load, save } from './storage';
 import { roleInfo, CAMP, campOf } from './handbook';
 
 // 私人筆記的資料。只存在這台裝置，不會送到伺服器
@@ -7,6 +7,7 @@ import { roleInfo, CAMP, campOf } from './handbook';
 const STORE = `${PREFIX}notes`;
 export const EMPTY = { last: 1, tags: [], seats: {}, free: {} };
 export const readNotes = (key) => { const n = load(STORE); return n?.key === key && n.data?.seats ? { ...EMPTY, ...n.data } : EMPTY; };
+export const notesChanged = () => changed(STORE);
 export const writeNotes = (key, data) => save(STORE, { key, data });
 
 // 還不確定是哪個角色時用的模糊身分

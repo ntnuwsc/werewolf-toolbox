@@ -1,4 +1,4 @@
-import { get, set } from './store';
+import { get, refresh, set } from './store';
 import { campOf, canonRole, handbook, roleInfo } from './handbook';
 import { seatsOf } from './game';
 import { isoDay } from './shorthand';
@@ -21,11 +21,11 @@ function store(list) {
 }
 // 陣營只有變動陣營、手冊沒有的角色、沒寫身分、後來換陣營（傀儡、轉化者等）時需要另外記；手冊沒有的角色沿用上次選的陣營
 const tidyCamp = (d) => ({ ...d, camp: needsCamp(d.role) ? d.camp || (!d.role || roleInfo(d.role) ? null : get().diary.find((x) => x.role === d.role && x.camp)?.camp || null) : d.camp && d.camp !== side({ ...d, camp: null }) ? d.camp : null });
-export const addGames = (games) => { const now = Date.now(); store([...games.map((g, i) => ({ id: newId(), at: now + i, mod: now, ...tidyCamp(g) })), ...get().diary]); };
-export const saveGame = (id, patch) => store(get().diary.map((d) => (d.id === id ? tidyCamp({ ...d, ...patch, mod: Date.now() }) : d)));
-export const removeGame = (id) => set({ diary: get().diary.filter((d) => d.id !== id), gone: { ...get().gone, [id]: Date.now() } });
+export const addGames = (games) => { refresh(); const now = Date.now(); store([...games.map((g, i) => ({ id: newId(), at: now + i, mod: now, ...tidyCamp(g) })), ...get().diary]); };
+export const saveGame = (id, patch) => { refresh(); store(get().diary.map((d) => (d.id === id ? tidyCamp({ ...d, ...patch, mod: Date.now() }) : d))); };
+export const removeGame = (id) => { refresh(); set({ diary: get().diary.filter((d) => d.id !== id), gone: { ...get().gone, [id]: Date.now() } }); };
 // 雲端備份用：要放上去的內容，以及把合併後的結果放回來。筆記只在手機上，不放上去
-export const cloudCopy = () => clean({ games: get().diary.map((d) => ({ ...d, date: dateOf(d) })), gone: get().gone });
+export const cloudCopy = () => { refresh(); return clean({ games: get().diary.map((d) => ({ ...d, date: dateOf(d) })), gone: get().gone }); };
 export function applyCloud({ games, gone, same = {} }) {
   const text = {};
   get().diary.forEach((d) => { if (d.text) text[same[d.id] || d.id] = d.text; });
