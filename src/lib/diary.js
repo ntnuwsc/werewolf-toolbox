@@ -6,7 +6,7 @@ import { clean, MAX, unpack } from './merge';
 import { isBlank, notesText, readNotes, VAGUE, wolfPit } from './notes';
 
 // 個人戰績。只存在這台裝置。一筆是一局：
-// { id, at: 記錄的時間, date: 'YYYY-MM-DD', board, role, camp: 變動陣營最後的陣營, win: true｜false｜null, me: 號碼, first: 首夜出局, sheriff: 當過警長, votes: 放逐票數, hits: 投中狼人數, text: 筆記 }
+// { id, at: 記錄的時間, date: 'YYYY-MM-DD', board, role, camp: 變動陣營最後的陣營, win: true｜false｜null, me: 號碼, first: 首夜出局, sheriff: 當過警長, votes: 放逐票數, hits: 投中狼人數, note: 備註, text: 筆記 }
 // mod：最後修改的時間，合併雲端備份時用
 // first、sheriff 沒填是 null，不列入計算。戰績最多 2000 局，筆記內容留最近 200 局
 const NOTES = 200;
@@ -19,8 +19,8 @@ function store(list) {
   let left = NOTES;
   set({ diary: list.sort(order).slice(0, MAX).map((d) => { if (!d.text) return d; left -= 1; return left >= 0 ? d : { ...d, text: '' }; }) });
 }
-// 陣營只有變動陣營和手冊沒有的角色需要另外記；手冊沒有的角色沿用上次選的陣營
-const tidyCamp = (d) => ({ ...d, camp: needsCamp(d.role) ? d.camp || (roleInfo(d.role) ? null : get().diary.find((x) => x.role === d.role && x.camp)?.camp || null) : null });
+// 陣營只有變動陣營、手冊沒有的角色、沒寫身分時需要另外記；手冊沒有的角色沿用上次選的陣營
+const tidyCamp = (d) => ({ ...d, camp: needsCamp(d.role) ? d.camp || (!d.role || roleInfo(d.role) ? null : get().diary.find((x) => x.role === d.role && x.camp)?.camp || null) : null });
 export const addGames = (games) => { const now = Date.now(); store([...games.map((g, i) => ({ id: newId(), at: now + i, mod: now, ...tidyCamp(g) })), ...get().diary]); };
 export const saveGame = (id, patch) => store(get().diary.map((d) => (d.id === id ? tidyCamp({ ...d, ...patch, mod: Date.now() }) : d)));
 export const removeGame = (id) => set({ diary: get().diary.filter((d) => d.id !== id), gone: { ...get().gone, [id]: Date.now() } });
@@ -37,7 +37,7 @@ export function applyCloud({ games, gone, same = {} }) {
 export function draftFromNotes(g, data) {
   const pit = wolfPit(data, seatsOf(g));
   const cast = data.me ? Object.entries(data.votes || {}).filter(([d]) => d !== 'up').flatMap(([, r]) => Object.values(r)).map((b) => b[data.me]).filter(Boolean) : [];
-  return { date: isoDay(), board: g.board || '', role: (data.me && data.seats[data.me]?.role) || '', camp: null, win: null, me: data.me || null, first: null, sheriff: null, votes: cast.length || null, hits: cast.length ? cast.filter((t) => pit.includes(t)).length : null };
+  return { date: isoDay(), board: g.board || '', role: (data.me && data.seats[data.me]?.role) || '', camp: null, win: null, me: data.me || null, first: null, sheriff: null, votes: cast.length || null, hits: cast.length ? cast.filter((t) => pit.includes(t)).length : null, note: '' };
 }
 // 把這一局的筆記收起來。沒有筆記也沒有勝敗時不留
 export function keepNotes(draft = null) {
@@ -51,16 +51,17 @@ export function keepNotes(draft = null) {
 
 /* ---------- 文字 ---------- */
 export const RESULT = (w) => (w === true ? '勝' : w === false ? '敗' : '');
-export function lineOf(d, year = false) {
+// note：把備註也寫進去，複製出去再貼回來時不會不見
+export function lineOf(d, year = false, note = false) {
   const [y, m, day] = dateOf(d).split('-').map(Number);
   const when = `${year || y !== new Date().getFullYear() ? `${y}/` : ''}${m}/${day}`;
-  return `${[when, d.board, d.role].filter(Boolean).join(' ')}${RESULT(d.win) && `（${RESULT(d.win)}）`}`;
+  return `${[when, d.board, d.role].filter(Boolean).join(' ')}${RESULT(d.win) && `（${RESULT(d.win)}）`}${note && d.note ? ` 備註：${d.note}` : ''}`;
 }
 export const sameGame = (a, b) => dateOf(a) === dateOf(b) && a.board === b.board && a.role === b.role && a.win === b.win;
 
 /* ---------- 統計：全部由紀錄算出 ---------- */
 export const SIDES = { good: '好人', wolf: '狼人', third: '第三方' };
-export const needsCamp = (role) => Boolean(role) && !VAGUE.some((v) => v[0] === role) && (!roleInfo(role) || roleInfo(role).camp === 'variable');
+export const needsCamp = (role) => !role || (!VAGUE.some((v) => v[0] === role) && (!roleInfo(role) || roleInfo(role).camp === 'variable'));
 export function side(d) {
   const { role } = d;
   if (d.camp) return d.camp;
@@ -79,11 +80,11 @@ const group = (list, key) => {
 const roleKey = (d) => (d.role ? canonRole(d.role) : '');
 export const boardKey = (d) => (d.board ? handbook().boards.find((b) => b.name === d.board || b.aliases.includes(d.board))?.name || d.board : '');
 
-// 篩選條件寫在網址：s 陣營、r 身分、b 版型、t 期間
+// 篩選條件寫在網址：s 陣營（none 是不知道陣營的）、r 身分、b 版型、t 期間
 export const RANGES = { 30: '近 30 天', 90: '近 90 天', y: '今年' };
 export function filterDiary(diary, q) {
   const from = q.t === 'y' ? `${new Date().getFullYear()}-01-01` : RANGES[q.t] ? isoDay(new Date(Date.now() - Number(q.t) * 864e5)) : '';
-  return diary.filter((d) => dateOf(d) >= from && (!q.s || side(d) === q.s) && (!q.r || roleKey(d) === q.r) && (!q.b || boardKey(d) === q.b));
+  return diary.filter((d) => dateOf(d) >= from && (!q.s || (q.s === 'none' ? !side(d) && typeof d.win === 'boolean' : side(d) === q.s)) && (!q.r || roleKey(d) === q.r) && (!q.b || boardKey(d) === q.b));
 }
 export function diaryStats(list) {
   const done = list.filter((d) => typeof d.win === 'boolean').sort(order); // 新的在前
@@ -95,6 +96,7 @@ export function diaryStats(list) {
   const voted = list.filter((d) => side(d) === 'good' && d.votes > 0);
   return {
     all: rate(done), sides: Object.keys(SIDES).map((k) => ({ key: k, name: SIDES[k], ...rate(done.filter((d) => side(d) === k)) })).filter((x) => x.total),
+    lost: done.filter((d) => !side(d)).length,
     recent: done.slice(0, 10), streak: done.length ? { n: streak, win: done[0].win } : null, best,
     roles: group(done, roleKey), boards: group(done, boardKey),
     first: { total: known.length, win: known.filter((d) => d.first).length },

@@ -35,8 +35,9 @@ export function DiaryItem({ item }) {
   return (
     <section className="card stack">
       <div className="row between"><h2>{lineOf(item)}</h2><button type="button" className="btn sm" style={{ flex: 'none' }} onClick={() => go('diary')}>回戰績</button></div>
+      {item.note && <p className="inset">{item.note}</p>}
       {more.length > 0 && <p className="small muted">{more.join('・')}</p>}
-      <button type="button" className="btn" onClick={() => setDraft({ camp: null, first: null, sheriff: null, votes: null, hits: null, ...item, date: item.date || new Date(item.at).toLocaleDateString('sv') })}><Pencil size={16} />修改</button>
+      <button type="button" className="btn" onClick={() => setDraft({ camp: null, first: null, sheriff: null, votes: null, hits: null, note: '', ...item, date: item.date || new Date(item.at).toLocaleDateString('sv') })}><Pencil size={16} />修改</button>
       {item.text && <><div className="inset report" tabIndex={0}>{item.text}</div><button type="button" className="btn" onClick={() => copy(item.text)}><Copy size={16} />複製筆記</button></>}
       <button type="button" className="btn sm danger" onClick={async () => { if (await ask(item.text ? '刪除這局戰績和筆記？' : '刪除這局戰績？')) { removeGame(item.id); go('diary'); } }}><Trash2 size={15} />刪除</button>
       {draft && <Modal title="修改這一局" icon={<PenLine size={19} />} onClose={() => setDraft(null)} footer={<button type="button" className="btn primary" onClick={() => { saveGame(item.id, draft); setDraft(null); say('已修改'); }}>儲存</button>}><GameForm value={draft} onChange={setDraft} /></Modal>}

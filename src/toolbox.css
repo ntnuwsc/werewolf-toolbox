@@ -112,3 +112,11 @@ input[type="date"].field { min-width: 0; width: 100%; -webkit-appearance: none; 
 .say.end { border-left-color: var(--border-color); }
 /* 測試版提示 */
 .testbar { margin: 0 0 .7rem; border-radius: 8px; padding: .3rem .8rem; text-align: center; font-size: .8rem; font-weight: 700; color: var(--accent-text); background: var(--bg-card); border-bottom: 1px solid var(--border-color); }
+/* 戰績：全部勝率最大，三個陣營排在下面 */
+.total { display: flex; align-items: center; justify-content: center; gap: 1.1rem; padding: .9rem; }
+.total b { font-size: 3.4rem; line-height: 1; }
+.total > span { display: grid; gap: .2rem; }
+.sides { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; }
+.sides .stat { min-width: 0; }
+.list-btn.game { flex-wrap: wrap; }
+.memo { flex-basis: 100%; font-size: .85rem; font-weight: 400; color: var(--text-muted); overflow-wrap: anywhere; }

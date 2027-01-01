@@ -2,12 +2,13 @@
 // 一份資料：{ games: [...], gone: { 編號: 刪除的時間 } }。同一局以最後修改的為準；刪除比修改晚就刪掉
 export const MAX = 2000;
 const GONE = 1000;
-const FIELDS = ['id', 'at', 'mod', 'date', 'board', 'role', 'camp', 'win', 'me', 'first', 'sheriff', 'votes', 'hits'];
-const BLANK = { board: '', role: '', camp: null, win: null, me: null, first: null, sheriff: null, votes: null, hits: null };
+const FIELDS = ['id', 'at', 'mod', 'date', 'board', 'role', 'camp', 'win', 'me', 'first', 'sheriff', 'votes', 'hits', 'note'];
+const NOTE = 100;
+const BLANK = { board: '', role: '', camp: null, win: null, me: null, first: null, sheriff: null, votes: null, hits: null, note: '' };
 const empty = (v) => v === null || v === undefined || v === '';
 const when = (d) => d.mod || d.at || 0;
-// 筆記（text）可能寫到其他人，不放上雲端
-export const pack = (d) => Object.fromEntries(FIELDS.filter((k) => !empty(d[k])).map((k) => [k, d[k]]));
+// 私人筆記（text）可能寫到其他人，不放上雲端；備註（note）是這一局的一句話，會放
+export const pack = (d) => Object.fromEntries(FIELDS.filter((k) => !empty(d[k])).map((k) => [k, k === 'note' ? d[k].slice(0, NOTE) : d[k]]));
 export const unpack = (d) => ({ ...BLANK, ...d });
 const key = (d) => [d.date, d.board || '', d.role || '', d.win ?? ''].join('|');
 

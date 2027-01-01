@@ -1,22 +1,23 @@
 import { useMemo, useState } from 'react';
 import { PenLine } from 'lucide-react';
 import { Modal } from './ui';
-import GameForm from './GameForm';
+import GameForm, { Clash } from './GameForm';
 import { say, useStore } from '../lib/store';
-import { addGames, lineOf, sameGame } from '../lib/diary';
-import { isoDay, learn, readLine } from '../lib/shorthand';
+import { addGames, lineOf, needsCamp, sameGame, side, SIDES } from '../lib/diary';
+import { clash, isoDay, learn, readLine } from '../lib/shorthand';
 
-const BLANK = () => ({ date: isoDay(), board: '', role: '', camp: null, win: null, me: null, first: null, sheriff: null, votes: null, hits: null });
+const BLANK = () => ({ date: isoDay(), board: '', role: '', camp: null, win: null, me: null, first: null, sheriff: null, votes: null, hits: null, note: '' });
 // 只取文字裡有寫到的欄位，沒寫到的保留使用者點選的
-const pickOf = (r) => Object.fromEntries(['date', 'board', 'role', 'win', 'me'].filter((k) => r[k] !== null && r[k] !== '').map((k) => [k, r[k]]));
+const pickOf = (r) => Object.fromEntries(['date', 'board', 'role', 'win', 'me', 'camp', 'note'].filter((k) => r[k] !== null && r[k] !== undefined && r[k] !== '').map((k) => [k, r[k]]));
 
 function Doubt({ row, onPick }) {
   return (
     <>
       {[['boards', 'board', row.boardWord, '版型'], ['roles', 'role', row.roleWord, '身分']].map(([list, key, word, label]) => row[list].length > 0 && !row.fixed?.[key] && (
-        <div key={key} className="stack" style={{ gap: '.35rem' }}><span className="small warn bold">「{word}」是哪個{label}？</span>
+        <div key={key} className="stack" style={{ gap: '.35rem' }}><span className="small warn bold">{key === 'board' && clash(row.boards[0], row.role) ? `${row.boards[0]}裡沒有「${row.role}」。「${word}」是哪個版型？（身分打錯就先選版型，再改身分）` : `「${word}」是哪個${label}？`}</span>
           <div className="row wrap" style={{ gap: '.35rem' }}>{row[list].slice(0, 12).map((n) => <button key={n} type="button" className="chip" onClick={() => onPick(key, n)}>{n}</button>)}<button type="button" className="chip" onClick={() => onPick(key, word)}>都不是，就記「{word}」</button></div></div>
       ))}
+      {row.near?.length > 0 && !row.fixed?.board && <div className="row wrap" style={{ gap: '.35rem' }}><span className="small muted">「{row.boardWord}」認成{row.board}。不對的話：</span>{row.near.map((n) => <button key={n} type="button" className="chip" onClick={() => onPick('board', n)}>{n}</button>)}</div>}
     </>
   );
 }
@@ -63,13 +64,15 @@ export default function QuickAdd({ onClose }) {
       footer={<button type="button" className="btn primary" disabled={!ready} onClick={save}>{many ? (waiting ? `還有 ${waiting} 局要選` : `加入 ${list.length} 局`) : '記下來'}</button>}>
       <label className="stack" style={{ gap: '.35rem' }}><span className="bold">打一行就好</span>
         <textarea className="field" rows={Math.min(6, Math.max(1, text.split('\n').length))} style={{ resize: 'none' }} placeholder="12/31 機通 狼人（敗）" value={text} onChange={(e) => change(e.target.value)} />
-        <span className="muted small">日期、版型、身分、勝敗。版型可以打簡稱，沒寫日期就是今天。貼上很多行可以一次加入。</span></label>
+        <span className="muted small">日期、版型、身分、勝敗，後面可以加備註，例如「機通 機械狼（敗）學女巫」。可以打簡稱，沒寫日期就是今天。貼上很多行可以一次加入。</span></label>
       {!many && rows[0] && <Doubt row={rows[0]} onPick={(k, n) => choose(rows[0], k, n)} />}
       {!many && rows[0]?.warn.filter((w) => w.includes('「')).map((w) => <p key={w} className={`small ${w.startsWith('「') ? 'muted' : 'warn'}`}>{w}</p>)}
       {!many && <GameForm value={draft} onChange={edit} />}
       {!many && diary.some((d) => sameGame(d, draft)) && <p className="small warn">已經有一局一樣的記錄，確定是另一局再記。</p>}
       {many && dup.length > 0 && <label className="check small"><input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />略過 {dup.length} 局已經記過的</label>}
-      {many && list.map((r, i) => <div key={i} className="inset stack" style={{ gap: '.35rem' }}><b>{lineOf(asGame(r))}</b><Doubt row={r} onPick={(k, n) => choose(r, k, n)} />{r.warn.length > 0 && <small className="muted">{r.warn.join('；')}</small>}</div>)}
+      {many && list.map((r, i) => <div key={i} className="inset stack" style={{ gap: '.35rem' }}><b>{lineOf(asGame(r))}</b>{r.note && <small className="muted">備註：{r.note}</small>}<Doubt row={r} onPick={(k, n) => choose(r, k, n)} />
+        {!open(r) && <Clash board={r.board} role={r.role} onBoard={(b) => choose(r, 'board', b)} />}
+        {!open(r) && needsCamp(r.role) && !side(asGame(r)) && <><span className="small warn bold">{r.role ? `「${r.role}」是哪個陣營？` : '沒寫身分，是哪個陣營？'}</span><div className="row wrap" style={{ gap: '.35rem' }}>{Object.entries(SIDES).map(([k, l]) => <button key={k} type="button" className="chip" onClick={() => choose(r, 'camp', k)}>{l}</button>)}</div></>}{r.warn.length > 0 && <small className="muted">{r.warn.join('；')}</small>}</div>)}
     </Modal>
   );
 }

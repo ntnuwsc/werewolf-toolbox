@@ -2,18 +2,16 @@ import { useEffect, useState } from 'react';
 import { Cloud, CloudOff } from 'lucide-react';
 import { Modal } from './ui';
 import { ask, say, useStore } from '../lib/store';
+import { inApp, outside } from '../lib/carry';
 import { begin, loadSdk, otherOwner, pending, removeCloud, signIn, signOut, sync, useCloud } from '../lib/cloud';
 
 const LEAGUE = 'https://ntnuwsc.github.io/werewolf/league.html';
-// LINE、IG 等程式內的瀏覽器會被 Google 擋住
-const inApp = () => { const ua = navigator.userAgent; return /\bLine\//i.test(ua) ? 'line' : /FBAN|FBAV|Instagram|; wv\)/i.test(ua) ? 'other' : ''; };
-const outside = () => { const u = new URL(window.location.href); u.searchParams.set('openExternalBrowser', '1'); return u.href; };
 const clock = (t) => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
 const Privacy = () => (
   <details className="inset small"><summary>會存哪些資料</summary>
     <ul className="list">
-      <li>每一局的日期、版型、身分、勝敗，還有你選填的號碼、首夜出局、當過警長、放逐票。</li>
+      <li>每一局的日期、版型、身分、勝敗，還有你選填的號碼、首夜出局、當過警長、放逐票和備註。備註請不要寫別人的真實姓名。</li>
       <li>私人筆記不會上傳，只留在原本的手機。</li>
       <li>資料存在社團的 Firebase（Google 的雲端服務）。登入時 Firebase 會記下你的 Google 名字和信箱，用來認出是你。</li>
       <li>在網頁上只有你看得到自己的戰績，聯賽管理者也看不到。管理 Firebase 後台的社長技術上可以看到，但不會拿來用。</li>
@@ -28,6 +26,7 @@ function SignedOut({ onClose }) {
   const [user, setUser] = useState(null); // 登入了，但手機上的戰績是另一個帳號的
   const [bad, setBad] = useState(false);
   const app = inApp();
+  const out = outside(diary);
   useEffect(() => { loadSdk().catch(() => setBad(true)); }, []);
   const go = async (u, fresh) => { if (await begin(u, fresh)) { say('已開始備份'); onClose(); } else setUser(null); };
   const login = async () => { const u = await signIn(); if (!u) return; if (otherOwner(u)) setUser(u); else await go(u, false); };
@@ -47,8 +46,8 @@ function SignedOut({ onClose }) {
       {app ? (
         <div className="alert">
           <span className="bold">{app === 'line' ? '在 LINE 裡面不能用 Google 登入。' : '在這個程式裡面可能不能用 Google 登入，請改用 Chrome 或 Safari 打開。'}</span>
-          {app === 'line' && <a className="btn primary" href={outside()}>用瀏覽器開啟</a>}
-          {diary.length > 0 && <span className="small">這裡的戰績不會跟過去。先在戰績頁按「複製文字」，到瀏覽器的「記一局」貼上。</span>}
+          {app === 'line' && <a className="btn primary" href={out.href}>用瀏覽器開啟{out.carried ? `，並帶過去 ${out.carried} 局` : ''}</a>}
+          {diary.length > 0 && !(app === 'line' && out.carried) && <span className="small">這裡的戰績不會跟過去。先在戰績頁按「複製文字」，到瀏覽器的「記一局」貼上。</span>}
         </div>
       ) : <button type="button" className="btn primary big" disabled={!live.ready || live.busy} onClick={login}>{live.busy ? '處理中…' : live.ready || bad ? '用 Google 登入' : '準備中…'}</button>}
       {bad && <p className="danger small bold">載入不了登入功能。請確認網路，重新整理後再試。</p>}
