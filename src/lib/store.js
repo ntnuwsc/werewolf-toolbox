@@ -29,7 +29,7 @@ const READ = {
   game: () => saved('game', blankGame(), (v) => v.id && v.seats && v.used),
   undo: () => { const u = load(KEY('undo')); return Array.isArray(u) ? u : []; },
   timer: () => saved('timer', { length: 90, left: 90000, endAt: null, since: null }, (v) => v.length > 0),
-  prefs: () => saved('prefs', { ...TIMER_PREFS, dim: true, wheel: 'alive', ambience: { kind: 'rain', volume: 0.5, auto: false } }, (v) => Array.isArray(v.slots)),
+  prefs: () => saved('prefs', { ...TIMER_PREFS, dim: true, wheel: 'alive', recap: 'text', ambience: { kind: 'rain', volume: 0.5, auto: false } }, (v) => Array.isArray(v.slots)),
   // 自訂轉盤（可以有好幾個）和版型轉盤的抽選範圍
   wheels: () => saved('wheels', { list: [{ id: 'w1', name: '自訂轉盤', items: [] }], now: 'w1' }, (v) => Array.isArray(v.list) && v.list.length > 0),
   boardWheel: () => saved('boardWheel', { mode: 'cat', cats: [], own: [], skip: [] }, (v) => Array.isArray(v.cats)),
